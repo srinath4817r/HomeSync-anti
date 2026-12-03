@@ -25,6 +25,7 @@ import {
   setStoredMemberModel,
 } from "../utils/characterModels";
 import { LiquidSelect } from "./LiquidSelect";
+import { useHorizontalDragScroll } from "../utils/dragScroll";
 
 interface LivingHomeProps {
   family: Family;
@@ -52,14 +53,14 @@ const COMPANION_SLOTS: FamilyMember[] = [
 
 // Micro-offsets around residence so members at home stand visibly around the 3D House without overlapping
 const HOME_RING_OFFSETS: [number, number][] = [
-  [-0.00055, -0.00025],
-  [0.00055, -0.00025],
-  [-0.00085, 0.00035],
-  [0.00085, 0.00035],
-  [-0.00035, 0.00065],
-  [0.00035, 0.00065],
-  [-0.0011, -0.0001],
-  [0.0011, -0.0001],
+  [-0.00105, -0.00028],
+  [0.00105, -0.00028],
+  [-0.00155, 0.00038],
+  [0.00155, 0.00038],
+  [-0.0006, 0.00078],
+  [0.0006, 0.00078],
+  [-0.0019, -0.00008],
+  [0.0019, -0.00008],
 ];
 
 export const LivingHomeStage: React.FC<LivingHomeProps> = ({
@@ -76,6 +77,7 @@ export const LivingHomeStage: React.FC<LivingHomeProps> = ({
   const gpsBeaconRef = useRef<maplibregl.Marker | null>(null);
   const threeMountRef = useRef<HTMLDivElement>(null);
   const centeredFirstGpsRef = useRef(false);
+  const { ref: nearbyStripRef, scrollProps: nearbyScrollProps } = useHorizontalDragScroll<HTMLDivElement>();
 
   const [selectedMember, setSelectedMember] = useState<FamilyMember | null>(null);
   const [hoveredMember, setHoveredMember] = useState<FamilyMember | null>(null);
@@ -413,14 +415,14 @@ export const LivingHomeStage: React.FC<LivingHomeProps> = ({
     container.innerHTML = "";
     container.appendChild(renderer.domElement);
 
-    scene.add(new THREE.AmbientLight(0xfff8f2, 1.5));
-    scene.add(new THREE.HemisphereLight(0xffffff, 0x64748b, 0.85));
+    scene.add(new THREE.AmbientLight(0xfff8f2, 1.55));
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x94a3b8, 0.85));
 
-    const keyLight = new THREE.DirectionalLight(0xfffaf4, 1.4);
+    const keyLight = new THREE.DirectionalLight(0xfffaf4, 1.35);
     keyLight.position.set(220, 420, 380);
     scene.add(keyLight);
 
-    const fillLight = new THREE.DirectionalLight(0xdbeafe, 0.55);
+    const fillLight = new THREE.DirectionalLight(0xdbeafe, 0.6);
     fillLight.position.set(-280, 180, 260);
     scene.add(fillLight);
 
@@ -477,8 +479,8 @@ export const LivingHomeStage: React.FC<LivingHomeProps> = ({
       const w = container.clientWidth || 760;
       const h = container.clientHeight || 410;
 
-      const zoomFactor = map ? Math.max(0.65, Math.min(1.5, Math.pow(1.18, map.getZoom() - 16))) : 1;
-      const tiltX = is3DRef.current ? 0.34 : 0.08;
+      const zoomFactor = map ? Math.max(0.7, Math.min(1.5, Math.pow(1.18, map.getZoom() - 16))) : 1;
+      const tiltX = is3DRef.current ? 0.16 : 0.04;
       const bearingRad = map ? (-map.getBearing() * Math.PI) / 180 : 0;
 
       // Project 3D Home House onto exact home [lng, lat]
@@ -486,10 +488,10 @@ export const LivingHomeStage: React.FC<LivingHomeProps> = ({
         const homePt = homeCoordsRef.current;
         const hp = map.project([homePt.lng, homePt.lat]);
         homeGroup.position.set(hp.x - w / 2, h / 2 - hp.y, -20);
-        homeGroup.scale.setScalar(Math.max(58, 64 * zoomFactor));
+        homeGroup.scale.setScalar(Math.max(82, 96 * zoomFactor));
         homeGroup.rotation.x = tiltX;
         homeGroup.rotation.y = bearingRad * 0.4;
-        homeGroup.visible = hp.x > -140 && hp.x < w + 140 && hp.y > -140 && hp.y < h + 140;
+        homeGroup.visible = hp.x > -160 && hp.x < w + 160 && hp.y > -160 && hp.y < h + 160;
       }
 
       // Project each 3D Character onto their exact live [lng, lat]
@@ -503,10 +505,10 @@ export const LivingHomeStage: React.FC<LivingHomeProps> = ({
           const bobPx = Math.sin(time * 1.8 + node.phase) * 1.8;
 
           node.group.position.set(pt.x - w / 2, h / 2 - pt.y + liftPx + bobPx, 20 + pt.y * 0.05);
-          const baseScale = Math.max(58, 66 * zoomFactor) * (isHovered || isSelected ? 1.12 : 1);
+          const baseScale = Math.max(96, 118 * zoomFactor) * (isHovered || isSelected ? 1.1 : 1);
           node.group.scale.setScalar(baseScale * node.presetScale);
           node.group.rotation.x = tiltX;
-          node.group.visible = pt.x > -140 && pt.x < w + 140 && pt.y > -140 && pt.y < h + 140;
+          node.group.visible = pt.x > -160 && pt.x < w + 160 && pt.y > -160 && pt.y < h + 160;
         }
 
         const idleYaw = Math.sin(time * 0.8 + node.phase) * 0.08;
@@ -731,22 +733,27 @@ export const LivingHomeStage: React.FC<LivingHomeProps> = ({
         </div>
       </div>
 
-      {/* Nearby Places & Road Names Strip (shown whenever nearby pharmacies/groceries/hospitals load) */}
+      {/* Nearby Places & Road Names Strip (finger swipe, long-click drag, and wheel scrollable) */}
       {nearbyPlaces.length > 0 && !selectedMember && (
         <div
+          ref={nearbyStripRef}
+          className="no-scrollbar drag-scroll-row"
+          {...nearbyScrollProps}
           style={{
+            ...nearbyScrollProps.style,
             position: "absolute",
             left: 14,
             right: 14,
             bottom: 12,
-            zIndex: 9,
+            zIndex: 12,
             display: "flex",
             gap: 8,
             overflowX: "auto",
-            paddingBottom: 2,
+            padding: "2px 2px 4px",
+            pointerEvents: "auto",
           }}
         >
-          {nearbyPlaces.slice(0, 6).map((place) => {
+          {nearbyPlaces.slice(0, 12).map((place) => {
             const roadOrArea = place.road || place.area || "";
             return (
               <button

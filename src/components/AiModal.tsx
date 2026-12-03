@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { Sparkles, Send, X, AlertCircle, CheckCircle2, Mic, MicOff } from "lucide-react";
 import { api } from "../api/client";
 import { Family } from "../types";
+import { useHorizontalDragScroll } from "../utils/dragScroll";
 
 interface AiModalProps {
   family: Family;
@@ -32,6 +33,7 @@ export const AiModal: React.FC<AiModalProps> = ({
   const [isListening, setIsListening] = useState(false);
   const recognitionRef = useRef<any>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const { ref: suggestionsRef, scrollProps: suggestionsScrollProps } = useHorizontalDragScroll<HTMLDivElement>();
 
   useEffect(() => {
     if (messagesEndRef.current) {
@@ -283,7 +285,19 @@ export const AiModal: React.FC<AiModalProps> = ({
 
         {/* Suggestion Bar when chat has messages */}
         {messages.length > 0 && (
-          <div className="no-scrollbar" style={{ display: "flex", gap: 6, overflowX: "auto", padding: "6px 2px", marginBottom: 6 }}>
+          <div
+            ref={suggestionsRef}
+            className="no-scrollbar drag-scroll-row"
+            {...suggestionsScrollProps}
+            style={{
+              ...suggestionsScrollProps.style,
+              display: "flex",
+              gap: 6,
+              overflowX: "auto",
+              padding: "6px 2px",
+              marginBottom: 6,
+            }}
+          >
             {SUGGESTIONS.map((s, idx) => (
               <button
                 key={idx}

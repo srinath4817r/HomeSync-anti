@@ -369,8 +369,10 @@
 }
 
 html, body {
-  overflow-x: hidden;
+  overflow-x: clip;
   max-width: 100%;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
 }
 
 body {
@@ -427,6 +429,11 @@ body {
   display: none !important;
   width: 0 !important;
   height: 0 !important;
+}
+
+.drag-scroll-row,
+.drag-scroll-row > * {
+  touch-action: pan-x;
 }
 
 button, input, select, textarea {
@@ -948,6 +955,9 @@ a:hover {
   overflow-x: auto;
   scrollbar-width: none;
   -ms-overflow-style: none;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x;
+  overscroll-behavior-x: contain;
   padding: 4px 0;
 }
 
