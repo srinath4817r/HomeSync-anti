@@ -74,9 +74,6 @@ export const DayTimeline: React.FC<DayTimelineProps> = ({
         flexDirection: "column",
         gap: 16,
         padding: "20px 22px",
-        background: "var(--surface-card)",
-        border: "1px solid var(--border-default)",
-        boxShadow: "var(--shadow-card)",
       }}
     >
       {/* Header with live clock */}

@@ -198,9 +198,12 @@ export const AuthScreen: React.FC<AuthProps> = ({ onAuthenticated }) => {
         <div style={{ marginBottom: 28 }}>
           <div
             className="brand-icon-box"
-            style={{ width: 56, height: 56, margin: "0 auto 16px", borderRadius: "var(--radius-md)" }}
+            style={{ margin: "0 auto 14px", justifyContent: "center" }}
           >
-            <Home size={28} strokeWidth={1.8} />
+            <svg width="44" height="44" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M12 2.5L20.5 7.25V16.75L12 21.5L3.5 16.75V7.25L12 2.5Z" fill="rgba(96,165,250,0.22)" stroke="#3B82F6" strokeWidth="1.6" strokeLinejoin="round" />
+              <path d="M12 2.5V12M12 12L20.5 7.25M12 12L3.5 7.25M12 12V21.5" stroke="#8B5CF6" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
           </div>
           <h1
             style={{

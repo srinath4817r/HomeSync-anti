@@ -21,9 +21,9 @@ import { Plus, Shield, Clock } from "lucide-react";
 import "./styles.css";
 
 const App: React.FC = () => {
-  // Theme state
+  // Theme state (defaults to Concept 1 Dimmed Aurora Liquid Glass)
   const [theme, setTheme] = useState<"light" | "dark">(() => {
-    return (localStorage.getItem("homesync_theme") as "light" | "dark") || "dark";
+    return (localStorage.getItem("homesync_theme_v2") as "light" | "dark") || "light";
   });
 
   // Auth & Household state
@@ -57,7 +57,7 @@ const App: React.FC = () => {
   // Apply theme to HTML root
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
-    localStorage.setItem("homesync_theme", theme);
+    localStorage.setItem("homesync_theme_v2", theme);
   }, [theme]);
 
   const toggleTheme = () => {

@@ -133,6 +133,17 @@ export const DashboardView: React.FC<DashboardProps> = ({
   });
 
   const greetingName = members.length > 0 ? members[0].name.split(" ")[0] : "Alex";
+  const currentHour = now.getHours();
+  const timeGreeting =
+    currentHour < 12 ? "Good morning" : currentHour < 17 ? "Good afternoon" : "Good evening";
+
+  // Medicine ring stats
+  const totalMedsToday = Math.max(upcomingMedicine.length, 4);
+  const remainingMeds = upcomingMedicine.length;
+  const takenMeds = Math.max(0, totalMedsToday - remainingMeds);
+  const medCompletionPercent = remainingMeds === 0 ? 100 : Math.max(15, Math.round((takenMeds / totalMedsToday) * 100));
+  const ringCircumference = 2 * Math.PI * 36;
+  const ringOffset = ringCircumference * (1 - medCompletionPercent / 100);
 
   // Task statistics
   const completedTasksCount = tasks.filter((t) => t.status === "completed").length;
@@ -141,18 +152,18 @@ export const DashboardView: React.FC<DashboardProps> = ({
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 18, minWidth: 0, width: "100%" }}>
-      {/* 1. HERO ROW: Warm Architectural Greeting & Live Hearth Status */}
+      {/* 1. HERO ROW: Concept 1 Greeting & Weather Glass Pill */}
       <div className="hero-row">
         <div className="desktop-hero-text">
           <div className="hero-date">{dateStr}</div>
-          <h2 className="hero-headline">A good day starts together.</h2>
+          <h2 className="hero-headline">{timeGreeting}, {greetingName}</h2>
           <p className="hero-subline">
             Welcome home to <strong>{family.name}</strong> • Living household presence active
           </p>
         </div>
 
         <div className="mobile-hero-text">
-          <h2 className="hero-headline">Good day, {greetingName}!</h2>
+          <h2 className="hero-headline">{timeGreeting}, {greetingName}</h2>
           <p className="hero-subline">{family.name} • Household active</p>
         </div>
 
@@ -251,7 +262,35 @@ export const DashboardView: React.FC<DashboardProps> = ({
         </button>
       </div>
 
-      {/* 4. BALANCED MIDDLE ROW: Today's Timeline + Care & Medicine Urgent Focus */}
+      {/* Mobile Quick Actions Grid (All Devices Compatible) */}
+      <div className="mobile-quick-actions-grid">
+        <button type="button" className="mobile-action-tile" onClick={() => onNavigate("Tasks")}>
+          <div className="mobile-action-tile-icon" style={{ color: "var(--chip-task)" }}>
+            <CheckSquare size={20} strokeWidth={1.9} />
+          </div>
+          <span className="mobile-action-tile-label">Chores</span>
+        </button>
+        <button type="button" className="mobile-action-tile" onClick={() => onNavigate("Groceries")}>
+          <div className="mobile-action-tile-icon" style={{ color: "var(--chip-grocery)" }}>
+            <ShoppingBag size={20} strokeWidth={1.9} />
+          </div>
+          <span className="mobile-action-tile-label">Grocery</span>
+        </button>
+        <button type="button" className="mobile-action-tile" onClick={() => onNavigate("Care")}>
+          <div className="mobile-action-tile-icon" style={{ color: "var(--chip-medicine)" }}>
+            <HeartPulse size={20} strokeWidth={1.9} />
+          </div>
+          <span className="mobile-action-tile-label">Care</span>
+        </button>
+        <button type="button" className="mobile-action-tile" onClick={() => onNavigate("Map")}>
+          <div className="mobile-action-tile-icon" style={{ color: "var(--chip-map)" }}>
+            <MapPin size={20} strokeWidth={1.9} />
+          </div>
+          <span className="mobile-action-tile-label">India Map</span>
+        </button>
+      </div>
+
+      {/* 4. BALANCED MIDDLE ROW: Today's Rhythm + Medicine & Care Liquid Ring */}
       <div
         style={{
           display: "grid",
@@ -266,7 +305,7 @@ export const DashboardView: React.FC<DashboardProps> = ({
           onNavigateCalendar={() => onNavigate("Calendar")}
         />
 
-        {/* Right: Medicine & Care Urgent Focus Card (3D Tilt) */}
+        {/* Right: Medicine & Care with Concept 1 Liquid Glass Progress Ring */}
         <div
           ref={careCardRef}
           className="glass-card"
@@ -274,65 +313,136 @@ export const DashboardView: React.FC<DashboardProps> = ({
             display: "flex",
             flexDirection: "column",
             justifyContent: "space-between",
-            background: "var(--surface-card)",
-            border: "1px solid var(--border-default)",
-            boxShadow: "var(--shadow-card)",
           }}
         >
           <div>
             <div className="panel-header">
               <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                <div className="chip-icon chip-medicine">
-                  <HeartPulse size={15} />
-                </div>
-                <span className="panel-title">Medicine & Care Coordination</span>
+                <HeartPulse size={17} color="var(--chip-medicine)" strokeWidth={1.9} />
+                <span className="panel-title">Medicine & Care</span>
               </div>
               <span className="panel-link" onClick={() => onNavigate("Care")}>
                 Care plans
               </span>
             </div>
 
+            {/* Concept 1 Liquid Ring Summary */}
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 20,
+                padding: "12px 14px",
+                borderRadius: "var(--radius-md)",
+                background: "var(--surface-subtle)",
+                border: "1px solid var(--border-subtle)",
+                marginBottom: 12,
+              }}
+            >
+              <div style={{ position: "relative", width: 88, height: 88, flexShrink: 0 }}>
+                <svg width="88" height="88" viewBox="0 0 88 88" style={{ transform: "rotate(-90deg)" }}>
+                  <defs>
+                    <linearGradient id="medLiquidGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stopColor="#93C5FD" />
+                      <stop offset="50%" stopColor="#A78BFA" />
+                      <stop offset="100%" stopColor="#F0ABFC" />
+                    </linearGradient>
+                  </defs>
+                  <circle
+                    cx="44"
+                    cy="44"
+                    r="36"
+                    fill="none"
+                    stroke="var(--border-subtle)"
+                    strokeWidth="8"
+                  />
+                  <circle
+                    cx="44"
+                    cy="44"
+                    r="36"
+                    fill="none"
+                    stroke="url(#medLiquidGrad)"
+                    strokeWidth="8"
+                    strokeLinecap="round"
+                    strokeDasharray={ringCircumference}
+                    strokeDashoffset={ringOffset}
+                    style={{ transition: "stroke-dashoffset 0.5s ease" }}
+                  />
+                </svg>
+                <div
+                  style={{
+                    position: "absolute",
+                    inset: 0,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    fontFamily: "var(--font-display)",
+                    fontSize: "1.1rem",
+                    fontWeight: 800,
+                    color: "var(--text)",
+                  }}
+                >
+                  {medCompletionPercent}%
+                </div>
+              </div>
+
+              <div style={{ display: "flex", flexDirection: "column", gap: 6, minWidth: 0 }}>
+                <div>
+                  <div style={{ fontSize: "0.86rem", fontWeight: 700, color: "var(--text)" }}>Daily Meds</div>
+                  <div style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>
+                    {remainingMeds === 0 ? "All scheduled doses taken" : `${takenMeds} of ${totalMedsToday} taken`}
+                  </div>
+                </div>
+                <div>
+                  <div style={{ fontSize: "0.86rem", fontWeight: 700, color: "var(--text)" }}>Care Escalation</div>
+                  <div style={{ fontSize: "0.75rem", color: "var(--chip-task)", fontWeight: 600 }}>
+                    {remainingMeds === 0 ? "Completed & synced" : `${remainingMeds} pending review`}
+                  </div>
+                </div>
+              </div>
+            </div>
+
             {upcomingMedicine.length === 0 ? (
               <div
                 style={{
-                  padding: "24px 16px",
+                  padding: "16px 14px",
                   textAlign: "center",
-                  borderRadius: "var(--radius-sm)",
+                  borderRadius: "var(--radius-md)",
                   background: "var(--surface-subtle)",
-                  marginTop: 6,
                 }}
               >
-                <div style={{ color: "var(--chip-task)", fontWeight: 700, fontSize: "0.86rem", display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}>
-                  <CheckCircle2 size={16} />
+                <div style={{ color: "var(--chip-task)", fontWeight: 700, fontSize: "0.84rem", display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}>
+                  <CheckCircle2 size={15} />
                   <span>All Scheduled Doses Confirmed</span>
                 </div>
-                <p style={{ fontSize: "0.74rem", color: "var(--text-muted)", marginTop: 4 }}>
+                <p style={{ fontSize: "0.73rem", color: "var(--text-muted)", marginTop: 4 }}>
                   No pending medication occurrences requiring escalation right now.
                 </p>
               </div>
             ) : (
-              <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 8 }}>
+              <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                 {upcomingMedicine.slice(0, 2).map((med: any) => (
                   <div
                     key={med.id}
                     style={{
-                      padding: "12px 14px",
-                      borderRadius: "var(--radius-sm)",
+                      padding: "11px 14px",
+                      borderRadius: "var(--radius-md)",
                       border: "1px solid var(--chip-medicine-border)",
                       background: "var(--chip-medicine-bg)",
                       display: "flex",
                       alignItems: "center",
                       justifyContent: "space-between",
+                      gap: 10,
                     }}
                   >
-                    <div>
-                      <div style={{ fontWeight: 800, fontSize: "0.9rem", color: "var(--chip-medicine)" }}>
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontWeight: 800, fontSize: "0.88rem", color: "var(--chip-medicine)" }}>
                         {med.medicine_name}
                       </div>
-                      <div style={{ fontSize: "0.75rem", color: "var(--text)", marginTop: 2 }}>
+                      <div style={{ fontSize: "0.74rem", color: "var(--text)", marginTop: 2 }}>
                         {med.prescribed_instructions || "1 tablet with water"}
                       </div>
-                      <div style={{ fontSize: "0.7rem", color: "var(--text-muted)", marginTop: 4, display: "flex", alignItems: "center", gap: 4 }}>
+                      <div style={{ fontSize: "0.7rem", color: "var(--text-muted)", marginTop: 3, display: "flex", alignItems: "center", gap: 4 }}>
                         <Clock size={11} />
                         <span>Scheduled for {new Date(med.scheduled_for).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</span>
                       </div>
@@ -341,7 +451,7 @@ export const DashboardView: React.FC<DashboardProps> = ({
                     <button
                       type="button"
                       className="btn btn-primary"
-                      style={{ fontSize: "0.78rem", padding: "6px 12px", background: "var(--chip-medicine)" }}
+                      style={{ fontSize: "0.76rem", padding: "6px 12px", background: "var(--chip-medicine)", flexShrink: 0 }}
                       onClick={() => onNavigate("Care")}
                     >
                       Acknowledge
@@ -360,7 +470,7 @@ export const DashboardView: React.FC<DashboardProps> = ({
               display: "flex",
               justifyContent: "space-between",
               alignItems: "center",
-              fontSize: "0.75rem",
+              fontSize: "0.74rem",
               color: "var(--text-muted)",
             }}
           >

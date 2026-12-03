@@ -31,8 +31,8 @@ export const navItems: { view: ViewMode; label: string; icon: React.ComponentTyp
   { view: "Calendar", label: "Calendar", icon: Calendar },
   { view: "Tasks", label: "Tasks", icon: CheckSquare },
   { view: "Groceries", label: "Groceries", icon: ShoppingBag },
-  { view: "Care", label: "Medicine & Care", icon: HeartPulse },
-  { view: "Map", label: "Places & Map", icon: MapPin },
+  { view: "Care", label: "Care", icon: HeartPulse },
+  { view: "Map", label: "India Satellite Map", icon: MapPin },
   { view: "Finance", label: "Bills & Finance", icon: CreditCard },
   { view: "Inventory", label: "Inventory", icon: Package },
   { view: "Documents", label: "Documents", icon: FileText },
@@ -55,11 +55,26 @@ export const Navigation: React.FC<NavigationProps> = ({
       <aside className="sidebar">
         <div className="sidebar-brand">
           <div className="brand-icon-box">
-            <Home size={22} strokeWidth={1.8} />
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M12 2.5L20.5 7.25V16.75L12 21.5L3.5 16.75V7.25L12 2.5Z" fill="url(#hsPrismA)" fillOpacity="0.24" stroke="url(#hsPrismB)" strokeWidth="1.6" strokeLinejoin="round" />
+              <path d="M12 2.5V12M12 12L20.5 7.25M12 12L3.5 7.25M12 12V21.5" stroke="url(#hsPrismB)" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+              <defs>
+                <linearGradient id="hsPrismA" x1="3.5" y1="2.5" x2="20.5" y2="21.5" gradientUnits="userSpaceOnUse">
+                  <stop stopColor="#60A5FA" />
+                  <stop offset="0.5" stopColor="#A78BFA" />
+                  <stop offset="1" stopColor="#F59E0B" />
+                </linearGradient>
+                <linearGradient id="hsPrismB" x1="3.5" y1="2.5" x2="20.5" y2="21.5" gradientUnits="userSpaceOnUse">
+                  <stop stopColor="#3B82F6" />
+                  <stop offset="0.55" stopColor="#8B5CF6" />
+                  <stop offset="1" stopColor="#EA580C" />
+                </linearGradient>
+              </defs>
+            </svg>
           </div>
           <div className="brand-info">
-            <span className="brand-title">HOME SYNC</span>
-            <span className="brand-tagline">Living Digital Household</span>
+            <span className="brand-title">HomeSync</span>
+            <span className="brand-tagline">Living Household</span>
           </div>
         </div>
 

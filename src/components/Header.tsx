@@ -45,10 +45,13 @@ export const Header: React.FC<HeaderProps> = ({
     <header className="top-bar">
       {/* Mobile-only brand badge (visible only under 700px) */}
       <div className="mobile-only-brand">
-        <div className="brand-icon-box" style={{ width: 36, height: 36, borderRadius: 12 }}>
-          <Home size={18} strokeWidth={1.8} />
+        <div className="brand-icon-box">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M12 2.5L20.5 7.25V16.75L12 21.5L3.5 16.75V7.25L12 2.5Z" fill="rgba(96,165,250,0.2)" stroke="#3B82F6" strokeWidth="1.7" strokeLinejoin="round" />
+            <path d="M12 12L20.5 7.25M12 12L3.5 7.25M12 12V21.5" stroke="#8B5CF6" strokeWidth="1.4" strokeLinecap="round" />
+          </svg>
         </div>
-        <span style={{ fontWeight: 800, fontSize: "1.1rem", letterSpacing: "0.02em" }}>HOME SYNC</span>
+        <span style={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: "1.05rem", letterSpacing: "-0.01em" }}>HomeSync</span>
       </div>
 
       {/* Search Pill (Desktop/Tablet) */}
