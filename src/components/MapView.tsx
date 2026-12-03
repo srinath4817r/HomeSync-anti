@@ -54,15 +54,24 @@ function buildMapLibreStyle(mode: MapLayerMode): maplibregl.StyleSpecification {
   };
 
   if (mode === "hybrid") {
-    sources["hybrid-labels"] = {
+    sources["world-transportation"] = {
       type: "raster",
       tiles: [
-        "https://a.basemaps.cartocdn.com/rastertiles/voyager_only_labels/{z}/{x}/{y}.png",
+        "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}",
       ],
       tileSize: 256,
       maxzoom: 19,
     };
-    layers.push({ id: "labels", type: "raster", source: "hybrid-labels" });
+    sources["world-places"] = {
+      type: "raster",
+      tiles: [
+        "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",
+      ],
+      tileSize: 256,
+      maxzoom: 19,
+    };
+    layers.push({ id: "transportation", type: "raster", source: "world-transportation" });
+    layers.push({ id: "places", type: "raster", source: "world-places" });
   }
 
   return { version: 8, sources, layers };
@@ -468,14 +477,25 @@ export const MapView: React.FC<MapProps> = ({ family }) => {
       );
     });
 
-    // 5. Place Markers (with visible nearby place names)
+    // 5. Place Markers (with visible nearby place names & roads)
+    const escapeHtml = (str: string) =>
+      str
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+
     places.forEach((p) => {
       const el = document.createElement("div");
       el.style.cursor = "pointer";
+      const roadOrArea = p.road || p.area || "";
+      const safeName = escapeHtml(p.name.slice(0, 24));
+      const safeRoad = escapeHtml(roadOrArea.slice(0, 22));
       el.innerHTML = `
-        <div style="display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:9999px;background:rgba(15,23,42,0.78);backdrop-filter:blur(10px);color:#fff;font-size:11px;font-weight:700;border:1px solid rgba(255,255,255,0.4);box-shadow:0 3px 10px rgba(0,0,0,0.35);white-space:nowrap;">
-          <span style="width:7px;height:7px;border-radius:50%;background:#38BDF8;display:inline-block;"></span>
-          <span>${p.name.slice(0, 24)}</span>
+        <div style="display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:9999px;background:rgba(15,23,42,0.82);backdrop-filter:blur(10px);color:#fff;font-size:11px;font-weight:700;border:1px solid rgba(255,255,255,0.42);box-shadow:0 3px 10px rgba(0,0,0,0.38);white-space:nowrap;">
+          <span style="width:7px;height:7px;border-radius:50%;background:#38BDF8;display:inline-block;flex-shrink:0;"></span>
+          <span>${safeName}</span>
+          ${safeRoad ? `<span style="opacity:0.75;font-weight:500;font-size:10px;">· ${safeRoad}</span>` : ""}
         </div>
       `;
       markersRef.current.push(
@@ -483,7 +503,11 @@ export const MapView: React.FC<MapProps> = ({ family }) => {
           .setLngLat([p.longitude, p.latitude])
           .setPopup(
             new maplibregl.Popup({ offset: 14 }).setHTML(
-              `<b>${p.name}</b><br>${p.address || p.category}${p.distance_meters ? `<br>${p.distance_meters}m away` : ""}`
+              `<b>${escapeHtml(p.name)}</b>${
+                roadOrArea ? `<br><span style="color:#0284c7;font-weight:600;">${escapeHtml(roadOrArea)}</span>` : ""
+              }<br>${escapeHtml(p.address || p.category)}${
+                p.distance_meters ? `<br>${p.distance_meters}m away` : ""
+              }`
             )
           )
           .addTo(mapRef.current!)
@@ -831,8 +855,13 @@ export const MapView: React.FC<MapProps> = ({ family }) => {
               >
                 <div>
                   <div style={{ fontWeight: 700, fontSize: "0.95rem" }}>{place.name}</div>
-                  <div style={{ fontSize: "0.78rem", color: "var(--text-muted)", marginTop: 4 }}>
-                    {place.address || "Address available on map"}
+                  {(place.road || place.area) && (
+                    <div style={{ fontSize: "0.78rem", fontWeight: 600, color: "var(--accent)", marginTop: 2 }}>
+                      {[place.road, place.area].filter(Boolean).join(" • ")}
+                    </div>
+                  )}
+                  <div style={{ fontSize: "0.76rem", color: "var(--text-muted)", marginTop: 3 }}>
+                    {place.address || "Verified nearby location"}
                   </div>
                 </div>
 

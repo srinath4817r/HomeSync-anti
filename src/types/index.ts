@@ -187,6 +187,8 @@ export interface NearbyPlace {
   latitude: number;
   longitude: number;
   address: string | null;
+  road?: string | null;
+  area?: string | null;
   distance_meters: number | null;
   phone?: string | null;
   website?: string | null;

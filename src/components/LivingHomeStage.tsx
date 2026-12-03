@@ -80,7 +80,6 @@ export const LivingHomeStage: React.FC<LivingHomeProps> = ({
   const [selectedMember, setSelectedMember] = useState<FamilyMember | null>(null);
   const [hoveredMember, setHoveredMember] = useState<FamilyMember | null>(null);
   const [is3DMode, setIs3DMode] = useState(true);
-  const [showAll8, setShowAll8] = useState(false);
   const [nearbyCategory, setNearbyCategory] = useState("grocery");
   const [nearbyPlaces, setNearbyPlaces] = useState<NearbyPlace[]>([]);
   const [liveGps, setLiveGps] = useState<{ lat: number; lng: number; accuracy: number } | null>(null);
@@ -90,9 +89,9 @@ export const LivingHomeStage: React.FC<LivingHomeProps> = ({
   const homeLat = family.home_latitude || liveGps?.lat || INDIA_DEFAULT_LAT;
   const homeLng = family.home_longitude || liveGps?.lng || INDIA_DEFAULT_LNG;
 
-  // Deduplicated family members (supports up to 8 members cleanly!)
+  // Deduplicated family members (automatically supports 4 default slots and up to 8 household members)
   const displayMembers: FamilyMember[] = useMemo(() => {
-    const targetCount = showAll8 ? 8 : Math.max(4, Math.min(members.length, 8));
+    const targetCount = Math.max(4, Math.min(members.length, 8));
     const base = [...members].slice(0, 8);
     const usedFirstNames = new Set(base.map((m) => m.name.split(" ")[0].toLowerCase()));
 
@@ -105,7 +104,7 @@ export const LivingHomeStage: React.FC<LivingHomeProps> = ({
       }
     }
     return base;
-  }, [members, showAll8]);
+  }, [members]);
 
   const getMemberGeoAndStatus = (m: FamilyMember, idx: number) => {
     const snap = memberLocations.find((loc) => loc.user_id === m.user_id);
@@ -161,10 +160,18 @@ export const LivingHomeStage: React.FC<LivingHomeProps> = ({
             tileSize: 256,
             maxzoom: 19,
           },
-          "street-area-labels": {
+          "world-transportation": {
             type: "raster",
             tiles: [
-              "https://a.basemaps.cartocdn.com/rastertiles/voyager_only_labels/{z}/{x}/{y}.png",
+              "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}",
+            ],
+            tileSize: 256,
+            maxzoom: 19,
+          },
+          "world-places": {
+            type: "raster",
+            tiles: [
+              "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",
             ],
             tileSize: 256,
             maxzoom: 19,
@@ -172,7 +179,8 @@ export const LivingHomeStage: React.FC<LivingHomeProps> = ({
         },
         layers: [
           { id: "satellite", type: "raster", source: "satellite-imagery" },
-          { id: "labels", type: "raster", source: "street-area-labels" },
+          { id: "transportation", type: "raster", source: "world-transportation" },
+          { id: "places", type: "raster", source: "world-places" },
         ],
       },
       center: [homeLng, homeLat],
@@ -193,11 +201,13 @@ export const LivingHomeStage: React.FC<LivingHomeProps> = ({
     };
   }, []);
 
-  // Fetch nearby areas / shops for the current map center
+  // Fetch nearby areas, roads & shops for the current map center
   useEffect(() => {
     let active = true;
+    const searchLat = liveGps?.lat ?? homeLat;
+    const searchLng = liveGps?.lng ?? homeLng;
     api
-      .searchNearbyPlaces(family.id, homeLat, homeLng, 2500, nearbyCategory)
+      .searchNearbyPlaces(family.id, searchLat, searchLng, 3500, nearbyCategory)
       .then((res) => {
         if (!active) return;
         setNearbyPlaces((res.places || []).slice(0, 12));
@@ -206,7 +216,7 @@ export const LivingHomeStage: React.FC<LivingHomeProps> = ({
     return () => {
       active = false;
     };
-  }, [family.id, homeLat, homeLng, nearbyCategory]);
+  }, [family.id, homeLat, homeLng, liveGps?.lat, liveGps?.lng, nearbyCategory]);
 
   // Real-Time High-Accuracy GPS Watch
   useEffect(() => {
@@ -243,12 +253,11 @@ export const LivingHomeStage: React.FC<LivingHomeProps> = ({
 
           if (!centeredFirstGpsRef.current) {
             centeredFirstGpsRef.current = true;
-            mapRef.current.flyTo({
+            mapRef.current.jumpTo({
               center: [coords.lng, coords.lat],
               zoom: 16.0,
-              pitch: is3DMode ? 58 : 0,
-              bearing: is3DMode ? -14 : 0,
-              duration: 1100,
+              pitch: is3DRef.current ? 58 : 0,
+              bearing: is3DRef.current ? -14 : 0,
             });
           }
         }
@@ -272,10 +281,17 @@ export const LivingHomeStage: React.FC<LivingHomeProps> = ({
     });
   }, [is3DMode]);
 
-  // Render Named Nearby Places & Geo-Anchored Member Label Pills directly on the 3D Map
+  // Render Named Nearby Places & Road Names directly on the 3D Map
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
+
+    const escapeHtml = (str: string) =>
+      str
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
 
     poiMarkersRef.current.forEach((m) => m.remove());
     poiMarkersRef.current = [];
@@ -283,28 +299,36 @@ export const LivingHomeStage: React.FC<LivingHomeProps> = ({
     nearbyPlaces.forEach((p) => {
       const el = document.createElement("div");
       el.style.cursor = "pointer";
+      const roadOrArea = p.road || p.area || "";
+      const safeName = escapeHtml(p.name.slice(0, 22));
+      const safeRoad = escapeHtml(roadOrArea.slice(0, 20));
       el.innerHTML = `
-        <div style="display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:9999px;background:rgba(15,23,42,0.72);backdrop-filter:blur(10px);color:#fff;font-size:10.5px;font-weight:700;border:1px solid rgba(255,255,255,0.35);box-shadow:0 3px 10px rgba(0,0,0,0.35);white-space:nowrap;">
-          <span style="width:6px;height:6px;border-radius:50%;background:#38BDF8;display:inline-block;"></span>
-          <span>${p.name.slice(0, 22)}</span>
+        <div style="display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:9999px;background:rgba(15,23,42,0.80);backdrop-filter:blur(10px);color:#fff;font-size:10.5px;font-weight:700;border:1px solid rgba(255,255,255,0.4);box-shadow:0 3px 10px rgba(0,0,0,0.38);white-space:nowrap;">
+          <span style="width:6px;height:6px;border-radius:50%;background:#38BDF8;display:inline-block;flex-shrink:0;"></span>
+          <span>${safeName}</span>
+          ${safeRoad ? `<span style="opacity:0.75;font-weight:500;font-size:9.5px;">· ${safeRoad}</span>` : ""}
         </div>
       `;
       el.addEventListener("click", (e) => {
         e.stopPropagation();
-        map.flyTo({ center: [p.longitude, p.latitude], zoom: 17, pitch: is3DMode ? 58 : 0 });
+        map.flyTo({ center: [p.longitude, p.latitude], zoom: 17, pitch: is3DRef.current ? 58 : 0 });
       });
 
       const marker = new maplibregl.Marker({ element: el, anchor: "bottom" })
         .setLngLat([p.longitude, p.latitude])
         .setPopup(
           new maplibregl.Popup({ offset: 14 }).setHTML(
-            `<b>${p.name}</b><br>${p.address || p.category}${p.distance_meters ? `<br>${p.distance_meters}m away` : ""}`
+            `<b>${escapeHtml(p.name)}</b>${
+              roadOrArea ? `<br><span style="color:#0284c7;font-weight:600;">${escapeHtml(roadOrArea)}</span>` : ""
+            }<br>${escapeHtml(p.address || p.category)}${
+              p.distance_meters ? `<br>${p.distance_meters}m away` : ""
+            }`
           )
         )
         .addTo(map);
       poiMarkersRef.current.push(marker);
     });
-  }, [nearbyPlaces, is3DMode]);
+  }, [nearbyPlaces]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -343,6 +367,8 @@ export const LivingHomeStage: React.FC<LivingHomeProps> = ({
   const selectedIdRef = useRef<number | null>(null);
   const mouseRef = useRef({ x: 0, y: 0 });
   const is3DRef = useRef(is3DMode);
+  const homeCoordsRef = useRef({ lng: homeLng, lat: homeLat });
+  const geoLookupRef = useRef<Map<number, { lng: number; lat: number }>>(new Map());
 
   useEffect(() => {
     hoveredIdRef.current = hoveredMember?.user_id ?? null;
@@ -357,11 +383,21 @@ export const LivingHomeStage: React.FC<LivingHomeProps> = ({
   }, [is3DMode]);
 
   useEffect(() => {
+    homeCoordsRef.current = { lng: homeLng, lat: homeLat };
+    const nextMap = new Map<number, { lng: number; lat: number }>();
+    displayMembers.forEach((m, idx) => {
+      const geo = getMemberGeoAndStatus(m, idx);
+      nextMap.set(m.user_id, { lng: geo.lng, lat: geo.lat });
+    });
+    geoLookupRef.current = nextMap;
+  }, [displayMembers, memberLocations, myLocationEnabled, liveGps, homeLat, homeLng]);
+
+  useEffect(() => {
     const container = threeMountRef.current;
     if (!container) return;
 
     const width = container.clientWidth || 760;
-    const height = container.clientHeight || 390;
+    const height = container.clientHeight || 410;
 
     const scene = new THREE.Scene();
     const camera = new THREE.OrthographicCamera(-width / 2, width / 2, height / 2, -height / 2, -1000, 1000);
@@ -399,8 +435,7 @@ export const LivingHomeStage: React.FC<LivingHomeProps> = ({
       eyesGroup: THREE.Group;
       rightArmPivot: THREE.Group;
       member: FamilyMember;
-      lng: number;
-      lat: number;
+      presetScale: number;
       phase: number;
     }[] = [];
 
@@ -416,8 +451,7 @@ export const LivingHomeStage: React.FC<LivingHomeProps> = ({
         eyesGroup,
         rightArmPivot,
         member: m,
-        lng: geo.lng,
-        lat: geo.lat,
+        presetScale: preset.scale,
         phase: idx * 1.1,
       });
     });
@@ -441,42 +475,38 @@ export const LivingHomeStage: React.FC<LivingHomeProps> = ({
       const time = clock.getElapsedTime();
       const map = mapRef.current;
       const w = container.clientWidth || 760;
-      const h = container.clientHeight || 390;
+      const h = container.clientHeight || 410;
 
-      const zoomFactor = map ? Math.max(0.55, Math.min(1.45, Math.pow(1.18, map.getZoom() - 16))) : 1;
+      const zoomFactor = map ? Math.max(0.65, Math.min(1.5, Math.pow(1.18, map.getZoom() - 16))) : 1;
       const tiltX = is3DRef.current ? 0.34 : 0.08;
       const bearingRad = map ? (-map.getBearing() * Math.PI) / 180 : 0;
 
-      // Project 3D Home House onto exact home [homeLng, homeLat]
+      // Project 3D Home House onto exact home [lng, lat]
       if (map) {
-        const hp = map.project([homeLng, homeLat]);
+        const homePt = homeCoordsRef.current;
+        const hp = map.project([homePt.lng, homePt.lat]);
         homeGroup.position.set(hp.x - w / 2, h / 2 - hp.y, -20);
-        homeGroup.scale.setScalar(56 * zoomFactor);
+        homeGroup.scale.setScalar(Math.max(58, 64 * zoomFactor));
         homeGroup.rotation.x = tiltX;
         homeGroup.rotation.y = bearingRad * 0.4;
-        homeGroup.visible = hp.x > -90 && hp.x < w + 90 && hp.y > -90 && hp.y < h + 90;
+        homeGroup.visible = hp.x > -140 && hp.x < w + 140 && hp.y > -140 && hp.y < h + 140;
       }
 
-      // Project each 3D Character onto their exact [lng, lat]
+      // Project each 3D Character onto their exact live [lng, lat]
       avatarNodes.forEach((node) => {
         if (map) {
-          const pt = map.project([node.lng, node.lat]);
+          const coords = geoLookupRef.current.get(node.member.user_id) || homeCoordsRef.current;
+          const pt = map.project([coords.lng, coords.lat]);
           const isHovered = hoveredIdRef.current === node.member.user_id;
           const isSelected = selectedIdRef.current === node.member.user_id;
           const liftPx = isSelected ? 10 : isHovered ? 6 : 0;
           const bobPx = Math.sin(time * 1.8 + node.phase) * 1.8;
 
-          node.group.position.set(pt.x - w / 2, h / 2 - pt.y + liftPx + bobPx, 20 + (pt.y * 0.05));
-          const baseScale = 54 * zoomFactor * (isHovered || isSelected ? 1.12 : 1);
-          const profileScale = getStoredMemberModel(
-            family.id,
-            node.member.user_id,
-            node.member.role,
-            avatarNodes.indexOf(node)
-          ).scale;
-          node.group.scale.setScalar(baseScale * profileScale);
+          node.group.position.set(pt.x - w / 2, h / 2 - pt.y + liftPx + bobPx, 20 + pt.y * 0.05);
+          const baseScale = Math.max(58, 66 * zoomFactor) * (isHovered || isSelected ? 1.12 : 1);
+          node.group.scale.setScalar(baseScale * node.presetScale);
           node.group.rotation.x = tiltX;
-          node.group.visible = pt.x > -90 && pt.x < w + 90 && pt.y > -90 && pt.y < h + 90;
+          node.group.visible = pt.x > -140 && pt.x < w + 140 && pt.y > -140 && pt.y < h + 140;
         }
 
         const idleYaw = Math.sin(time * 0.8 + node.phase) * 0.08;
@@ -505,7 +535,7 @@ export const LivingHomeStage: React.FC<LivingHomeProps> = ({
     const handleResize = () => {
       if (!container) return;
       const w = container.clientWidth || 760;
-      const h = container.clientHeight || 390;
+      const h = container.clientHeight || 410;
       camera.left = -w / 2;
       camera.right = w / 2;
       camera.top = h / 2;
@@ -514,10 +544,13 @@ export const LivingHomeStage: React.FC<LivingHomeProps> = ({
       renderer.setSize(w, h);
     };
 
+    const resizeObserver = typeof ResizeObserver !== "undefined" ? new ResizeObserver(handleResize) : null;
+    resizeObserver?.observe(container);
     window.addEventListener("resize", handleResize);
 
     return () => {
       cancelAnimationFrame(animationId);
+      resizeObserver?.disconnect();
       window.removeEventListener("resize", handleResize);
       window.removeEventListener("mousemove", handleWindowMouseMove);
       renderer.dispose();
@@ -525,7 +558,7 @@ export const LivingHomeStage: React.FC<LivingHomeProps> = ({
         renderer.domElement.parentElement.removeChild(renderer.domElement);
       }
     };
-  }, [displayMembers, memberLocations, myLocationEnabled, liveGps, homeLat, homeLng, modelTick]);
+  }, [displayMembers, family.id, modelTick, myLocationEnabled]);
 
   const handleRecenterLiveGps = () => {
     if (liveGps && mapRef.current) {
@@ -678,16 +711,6 @@ export const LivingHomeStage: React.FC<LivingHomeProps> = ({
             type="button"
             className="action-glass-pill"
             style={{ fontSize: "0.72rem", padding: "5px 10px" }}
-            onClick={() => setShowAll8((v) => !v)}
-            title="Show up to 8 realistic 3D character models on the map"
-          >
-            <span>{showAll8 ? "8 Models" : "4+ Models"}</span>
-          </button>
-
-          <button
-            type="button"
-            className="action-glass-pill"
-            style={{ fontSize: "0.72rem", padding: "5px 10px" }}
             onClick={() => setIs3DMode((v) => !v)}
             title="Switch between 3D Satellite Perspective and 2D Top Map"
           >
@@ -707,6 +730,66 @@ export const LivingHomeStage: React.FC<LivingHomeProps> = ({
           </button>
         </div>
       </div>
+
+      {/* Nearby Places & Road Names Strip (shown whenever nearby pharmacies/groceries/hospitals load) */}
+      {nearbyPlaces.length > 0 && !selectedMember && (
+        <div
+          style={{
+            position: "absolute",
+            left: 14,
+            right: 14,
+            bottom: 12,
+            zIndex: 9,
+            display: "flex",
+            gap: 8,
+            overflowX: "auto",
+            paddingBottom: 2,
+          }}
+        >
+          {nearbyPlaces.slice(0, 6).map((place) => {
+            const roadOrArea = place.road || place.area || "";
+            return (
+              <button
+                key={place.id}
+                type="button"
+                onClick={() =>
+                  mapRef.current?.flyTo({
+                    center: [place.longitude, place.latitude],
+                    zoom: 17,
+                    pitch: is3DRef.current ? 58 : 0,
+                    duration: 800,
+                  })
+                }
+                style={{
+                  flex: "0 0 auto",
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: "flex-start",
+                  gap: 2,
+                  padding: "6px 11px",
+                  borderRadius: "var(--radius-md)",
+                  background: "var(--surface-elevated)",
+                  backdropFilter: "var(--glass-blur-sm)",
+                  WebkitBackdropFilter: "var(--glass-blur-sm)",
+                  border: "1px solid var(--border-strong)",
+                  boxShadow: "var(--shadow-sm)",
+                  color: "var(--text)",
+                  cursor: "pointer",
+                  textAlign: "left",
+                }}
+              >
+                <span style={{ fontSize: "0.73rem", fontWeight: 700, whiteSpace: "nowrap" }}>
+                  {place.name.slice(0, 26)}
+                </span>
+                <span style={{ fontSize: "0.66rem", color: "var(--text-muted)", whiteSpace: "nowrap" }}>
+                  {roadOrArea ? `${roadOrArea.slice(0, 24)} • ` : ""}
+                  {place.distance_meters ? `${place.distance_meters}m` : place.category}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {/* Selected Member Detail Drawer (Includes 8-Model Selector, Location Off & Last Seen) */}
       {selectedMember && (() => {
