@@ -48,6 +48,27 @@ export const Navigation: React.FC<NavigationProps> = ({
   memberCount = 1,
 }) => {
   const [showQuickSheet, setShowQuickSheet] = useState(false);
+  const [tappedSlot, setTappedSlot] = useState<number | null>(null);
+
+  const activeSlot =
+    showQuickSheet
+      ? 2
+      : currentView === "Dashboard"
+      ? 0
+      : currentView === "Calendar"
+      ? 1
+      : currentView === "Tasks"
+      ? 3
+      : currentView === "Care"
+      ? 4
+      : 2;
+
+  const handleMobileTabClick = (slot: number, view: ViewMode) => {
+    setTappedSlot(slot);
+    setTimeout(() => setTappedSlot((curr) => (curr === slot ? null : curr)), 450);
+    onSelectView(view);
+    setShowQuickSheet(false);
+  };
 
   return (
     <>
@@ -120,120 +141,126 @@ export const Navigation: React.FC<NavigationProps> = ({
         </div>
       </aside>
 
-      {/* Mobile Fixed Bottom Dock with Dimensional 3D Center Mark */}
-      <nav className="mobile-glass-tab-bar" aria-label="Mobile Navigation">
-        {/* Tab 1: Home */}
-        <button
-          className={`tab-bar-item ${currentView === "Dashboard" ? "active" : ""}`}
-          onClick={() => {
-            onSelectView("Dashboard");
-            setShowQuickSheet(false);
-          }}
-          aria-label="Home"
-        >
-          <Home size={20} strokeWidth={currentView === "Dashboard" ? 2.2 : 1.8} />
-          <span>Home</span>
-        </button>
+      {/* Mobile Animated Liquid Glass Dock (Sliding Background + Moving Glowing Dot + Click Spring Ripple) */}
+      <nav
+        className="mobile-glass-tab-bar"
+        aria-label="Mobile Navigation"
+        style={{ "--active-slot": activeSlot } as React.CSSProperties}
+      >
+        <div className="mobile-dock-track">
+          {/* Moving Liquid Glass Capsule */}
+          <div className="mobile-nav-slider" aria-hidden="true">
+            <div className="mobile-nav-slider-inner" />
+          </div>
 
-        {/* Tab 2: Calendar */}
-        <button
-          className={`tab-bar-item ${currentView === "Calendar" ? "active" : ""}`}
-          onClick={() => {
-            onSelectView("Calendar");
-            setShowQuickSheet(false);
-          }}
-          aria-label="Schedule"
-        >
-          <Calendar size={20} strokeWidth={currentView === "Calendar" ? 2.2 : 1.8} />
-          <span>Schedule</span>
-        </button>
+          {/* Moving Luminescent Dot */}
+          <div className="mobile-nav-moving-dot-wrap" aria-hidden="true">
+            <span className="mobile-nav-moving-dot" />
+          </div>
 
-        {/* Central Dimensional 3D Action Mark */}
-        <button
-          className="mobile-central-3d-btn"
-          onClick={() => setShowQuickSheet(!showQuickSheet)}
-          aria-label="Household Action"
-          title="Household Action"
-        >
-          {showQuickSheet ? (
-            <X size={24} strokeWidth={2.4} />
-          ) : (
-            <div className="dimensional-home-icon">
-              <Plus size={26} strokeWidth={2.4} />
-            </div>
-          )}
-        </button>
+          {/* Slot 0: Home */}
+          <button
+            type="button"
+            className={`tab-bar-item ${!showQuickSheet && currentView === "Dashboard" ? "active" : ""} ${tappedSlot === 0 ? "tapped" : ""}`}
+            onClick={() => handleMobileTabClick(0, "Dashboard")}
+            aria-label="Home"
+          >
+            <span className="tab-icon-wrap">
+              <Home size={20} strokeWidth={currentView === "Dashboard" ? 2.2 : 1.8} />
+            </span>
+            <span>Home</span>
+          </button>
 
-        {/* Tab 3: Tasks */}
-        <button
-          className={`tab-bar-item ${currentView === "Tasks" ? "active" : ""}`}
-          onClick={() => {
-            onSelectView("Tasks");
-            setShowQuickSheet(false);
-          }}
-          aria-label="Tasks"
-        >
-          <CheckSquare size={20} strokeWidth={currentView === "Tasks" ? 2.2 : 1.8} />
-          <span>Tasks</span>
-        </button>
+          {/* Slot 1: Schedule */}
+          <button
+            type="button"
+            className={`tab-bar-item ${!showQuickSheet && currentView === "Calendar" ? "active" : ""} ${tappedSlot === 1 ? "tapped" : ""}`}
+            onClick={() => handleMobileTabClick(1, "Calendar")}
+            aria-label="Schedule"
+          >
+            <span className="tab-icon-wrap">
+              <Calendar size={20} strokeWidth={currentView === "Calendar" ? 2.2 : 1.8} />
+            </span>
+            <span>Schedule</span>
+          </button>
 
-        {/* Tab 4: Medicine & Care */}
-        <button
-          className={`tab-bar-item ${currentView === "Care" ? "active" : ""}`}
-          onClick={() => {
-            onSelectView("Care");
-            setShowQuickSheet(false);
-          }}
-          aria-label="Care"
-        >
-          <HeartPulse size={20} strokeWidth={currentView === "Care" ? 2.2 : 1.8} />
-          <span>Care</span>
-        </button>
+          {/* Slot 2: Central Dimensional 3D Action & All-Views Launcher */}
+          <div className="mobile-central-slot">
+            <button
+              type="button"
+              className={`mobile-central-3d-btn ${showQuickSheet ? "open" : ""}`}
+              onClick={() => setShowQuickSheet((v) => !v)}
+              aria-label="Household Action & Menu"
+              title="Household Action & Menu"
+            >
+              {showQuickSheet ? (
+                <X size={23} strokeWidth={2.4} />
+              ) : (
+                <div className="dimensional-home-icon">
+                  <Plus size={25} strokeWidth={2.4} />
+                </div>
+              )}
+            </button>
+          </div>
+
+          {/* Slot 3: Tasks */}
+          <button
+            type="button"
+            className={`tab-bar-item ${!showQuickSheet && currentView === "Tasks" ? "active" : ""} ${tappedSlot === 3 ? "tapped" : ""}`}
+            onClick={() => handleMobileTabClick(3, "Tasks")}
+            aria-label="Tasks"
+          >
+            <span className="tab-icon-wrap">
+              <CheckSquare size={20} strokeWidth={currentView === "Tasks" ? 2.2 : 1.8} />
+            </span>
+            <span>Tasks</span>
+          </button>
+
+          {/* Slot 4: Medicine & Care */}
+          <button
+            type="button"
+            className={`tab-bar-item ${!showQuickSheet && currentView === "Care" ? "active" : ""} ${tappedSlot === 4 ? "tapped" : ""}`}
+            onClick={() => handleMobileTabClick(4, "Care")}
+            aria-label="Care"
+          >
+            <span className="tab-icon-wrap">
+              <HeartPulse size={20} strokeWidth={currentView === "Care" ? 2.2 : 1.8} />
+            </span>
+            <span>Care</span>
+          </button>
+        </div>
       </nav>
 
-      {/* Mobile Quick Action Sheet */}
+      {/* Mobile Quick Action & Navigation Sheet */}
       {showQuickSheet && (
         <div
           style={{
             position: "fixed",
-            bottom: "86px",
-            left: "16px",
-            right: "16px",
-            maxWidth: "400px",
+            bottom: "88px",
+            left: "14px",
+            right: "14px",
+            maxWidth: "420px",
             margin: "0 auto",
-            background: "var(--surface-card)",
+            background: "var(--surface-elevated)",
+            backdropFilter: "var(--glass-blur)",
+            WebkitBackdropFilter: "var(--glass-blur)",
             border: "1px solid var(--border-strong)",
             borderRadius: "var(--radius-card)",
-            boxShadow: "0 16px 40px rgba(0, 0, 0, 0.25)",
+            boxShadow: "var(--shadow-elevated)",
             padding: "16px",
             zIndex: 1050,
-            animation: "modalPop 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards",
+            animation: "modalPop 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards",
           }}
         >
           <div style={{ fontWeight: 800, fontSize: "0.88rem", color: "var(--text)", marginBottom: 12 }}>
-            Quick Household Action
+            Quick Household Actions & Views
           </div>
 
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 10 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 8 }}>
             <button
               type="button"
               className="action-glass-pill"
-              style={{ justifyContent: "flex-start", padding: "10px 12px" }}
-              onClick={() => {
-                onSelectView("Tasks");
-                setShowQuickSheet(false);
-              }}
-            >
-              <div className="chip-icon chip-task">
-                <CheckSquare size={14} />
-              </div>
-              <span style={{ fontSize: "0.82rem" }}>New Chore</span>
-            </button>
-
-            <button
-              type="button"
-              className="action-glass-pill"
-              style={{ justifyContent: "flex-start", padding: "10px 12px" }}
+              style={{ justifyContent: "flex-start", padding: "9px 11px" }}
               onClick={() => {
                 onSelectView("Groceries");
                 setShowQuickSheet(false);
@@ -242,28 +269,43 @@ export const Navigation: React.FC<NavigationProps> = ({
               <div className="chip-icon chip-grocery">
                 <ShoppingBag size={14} />
               </div>
-              <span style={{ fontSize: "0.82rem" }}>Add Grocery</span>
+              <span style={{ fontSize: "0.8rem" }}>Groceries</span>
             </button>
 
             <button
               type="button"
               className="action-glass-pill"
-              style={{ justifyContent: "flex-start", padding: "10px 12px" }}
+              style={{ justifyContent: "flex-start", padding: "9px 11px" }}
               onClick={() => {
-                onSelectView("Care");
+                onSelectView("Map");
                 setShowQuickSheet(false);
               }}
             >
-              <div className="chip-icon chip-medicine">
-                <HeartPulse size={14} />
+              <div className="chip-icon chip-map">
+                <MapPin size={14} />
               </div>
-              <span style={{ fontSize: "0.82rem" }}>Log Dose</span>
+              <span style={{ fontSize: "0.8rem" }}>India Map</span>
             </button>
 
             <button
               type="button"
               className="action-glass-pill"
-              style={{ justifyContent: "flex-start", padding: "10px 12px" }}
+              style={{ justifyContent: "flex-start", padding: "9px 11px" }}
+              onClick={() => {
+                onSelectView("Finance");
+                setShowQuickSheet(false);
+              }}
+            >
+              <div className="chip-icon chip-bills">
+                <CreditCard size={14} />
+              </div>
+              <span style={{ fontSize: "0.8rem" }}>Bills & Finance</span>
+            </button>
+
+            <button
+              type="button"
+              className="action-glass-pill"
+              style={{ justifyContent: "flex-start", padding: "9px 11px" }}
               onClick={() => {
                 onOpenAi();
                 setShowQuickSheet(false);
@@ -272,7 +314,67 @@ export const Navigation: React.FC<NavigationProps> = ({
               <div className="chip-icon" style={{ background: "var(--accent-subtle)", color: "var(--accent)" }}>
                 <Sparkles size={14} />
               </div>
-              <span style={{ fontSize: "0.82rem" }}>AI Assistant</span>
+              <span style={{ fontSize: "0.8rem" }}>AI Assistant</span>
+            </button>
+
+            <button
+              type="button"
+              className="action-glass-pill"
+              style={{ justifyContent: "flex-start", padding: "9px 11px" }}
+              onClick={() => {
+                onSelectView("Inventory");
+                setShowQuickSheet(false);
+              }}
+            >
+              <div className="chip-icon">
+                <Package size={14} />
+              </div>
+              <span style={{ fontSize: "0.8rem" }}>Inventory</span>
+            </button>
+
+            <button
+              type="button"
+              className="action-glass-pill"
+              style={{ justifyContent: "flex-start", padding: "9px 11px" }}
+              onClick={() => {
+                onSelectView("Documents");
+                setShowQuickSheet(false);
+              }}
+            >
+              <div className="chip-icon">
+                <FileText size={14} />
+              </div>
+              <span style={{ fontSize: "0.8rem" }}>Documents</span>
+            </button>
+
+            <button
+              type="button"
+              className="action-glass-pill"
+              style={{ justifyContent: "flex-start", padding: "9px 11px" }}
+              onClick={() => {
+                onSelectView("Requests");
+                setShowQuickSheet(false);
+              }}
+            >
+              <div className="chip-icon">
+                <HelpCircle size={14} />
+              </div>
+              <span style={{ fontSize: "0.8rem" }}>Requests</span>
+            </button>
+
+            <button
+              type="button"
+              className="action-glass-pill"
+              style={{ justifyContent: "flex-start", padding: "9px 11px" }}
+              onClick={() => {
+                onSelectView("Family");
+                setShowQuickSheet(false);
+              }}
+            >
+              <div className="chip-icon">
+                <Users size={14} />
+              </div>
+              <span style={{ fontSize: "0.8rem" }}>Family Settings</span>
             </button>
           </div>
         </div>

@@ -193,19 +193,19 @@ export const DayTimeline: React.FC<DayTimelineProps> = ({
                 transition: "all 0.18s ease",
               }}
             >
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: periodEvents.length > 0 ? 6 : 0 }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6, flexWrap: "wrap", marginBottom: periodEvents.length > 0 ? 6 : 0 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0, flexWrap: "wrap" }}>
                   <Icon size={13} color={period.color} />
                   <span style={{ fontSize: "0.78rem", fontWeight: 700, color: "var(--text)" }}>
                     {period.label}
                   </span>
-                  <span style={{ fontSize: "0.7rem", color: "var(--text-muted)" }}>
+                  <span style={{ fontSize: "0.7rem", color: "var(--text-muted)", whiteSpace: "nowrap" }}>
                     ({period.range})
                   </span>
                 </div>
 
                 {period.isCurrent && (
-                  <span style={{ fontSize: "0.68rem", fontWeight: 800, textTransform: "uppercase", color: "var(--accent)", letterSpacing: "0.04em" }}>
+                  <span style={{ fontSize: "0.68rem", fontWeight: 800, textTransform: "uppercase", color: "var(--accent)", letterSpacing: "0.04em", whiteSpace: "nowrap", flexShrink: 0 }}>
                     Active Now
                   </span>
                 )}

@@ -298,14 +298,7 @@ export const DashboardView: React.FC<DashboardProps> = ({
       </div>
 
       {/* 4. MIDDLE ROW: Today's Rhythm + Medicine & Care Liquid Ring */}
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "1.1fr 0.9fr",
-          gap: 16,
-        }}
-        className="family-row-grid"
-      >
+      <div className="family-row-grid">
         <DayTimeline
           events={todayEvents}
           onNavigateCalendar={() => onNavigate("Calendar")}
