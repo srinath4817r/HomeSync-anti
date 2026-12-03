@@ -1,4 +1,4 @@
-import db, { logAudit } from "../db/database";
+import db, { logAudit } from "../db/database.js";
 
 let intervalId: NodeJS.Timeout | null = null;
 

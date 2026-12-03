@@ -2,16 +2,20 @@ import { Router, Response } from "express";
 import multer from "multer";
 import path from "path";
 import fs from "fs";
-import db, { logAudit } from "../db/database";
+import db, { logAudit } from "../db/database.js";
 import {
   authenticate,
   requireFamilyMember,
   AuthenticatedRequest,
-} from "../middleware/auth";
+} from "../middleware/auth.js";
 
 const router = Router();
 const isVercel = Boolean(process.env.VERCEL);
-const uploadDir = process.env.UPLOAD_DIR || (isVercel ? "/tmp/uploads" : "./uploads");
+const envUploadDir = process.env.UPLOAD_DIR;
+const uploadDir =
+  isVercel && (!envUploadDir || !envUploadDir.startsWith("/tmp"))
+    ? "/tmp/uploads"
+    : envUploadDir || "./uploads";
 
 if (!fs.existsSync(uploadDir)) {
   fs.mkdirSync(uploadDir, { recursive: true });

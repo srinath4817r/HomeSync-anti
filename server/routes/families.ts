@@ -1,12 +1,12 @@
 import { Router } from "express";
 import crypto from "crypto";
-import db, { logAudit } from "../db/database";
+import db, { logAudit } from "../db/database.js";
 import {
   authenticate,
   requireFamilyMember,
   requireRole,
   AuthenticatedRequest,
-} from "../middleware/auth";
+} from "../middleware/auth.js";
 
 const router = Router();
 

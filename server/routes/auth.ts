@@ -1,14 +1,14 @@
 import { Router, Response } from "express";
 import { OAuth2Client } from "google-auth-library";
 import dotenv from "dotenv";
-import db, { logAudit } from "../db/database";
+import db, { logAudit } from "../db/database.js";
 import {
   authenticate,
   createSession,
   revokeSession,
   SESSION_COOKIE_NAME,
   AuthenticatedRequest,
-} from "../middleware/auth";
+} from "../middleware/auth.js";
 
 dotenv.config();
 

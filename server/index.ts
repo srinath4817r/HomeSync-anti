@@ -4,24 +4,24 @@ import cookieParser from "cookie-parser";
 import path from "path";
 import fs from "fs";
 import dotenv from "dotenv";
-import { startReminderScheduler } from "./services/reminderScheduler";
+import { startReminderScheduler } from "./services/reminderScheduler.js";
 
 // Import all routes
-import authRoutes from "./routes/auth";
-import familyRoutes from "./routes/families";
-import dashboardRoutes from "./routes/dashboard";
-import calendarRoutes from "./routes/calendar";
-import taskRoutes from "./routes/tasks";
-import groceryRoutes from "./routes/groceries";
-import locationRoutes from "./routes/location";
-import placeRoutes from "./routes/places";
-import careRoutes from "./routes/care";
-import requestRoutes from "./routes/requests";
-import financeRoutes from "./routes/finance";
-import inventoryRoutes from "./routes/inventory";
-import documentRoutes from "./routes/documents";
-import aiRoutes from "./routes/ai";
-import notificationRoutes from "./routes/notifications";
+import authRoutes from "./routes/auth.js";
+import familyRoutes from "./routes/families.js";
+import dashboardRoutes from "./routes/dashboard.js";
+import calendarRoutes from "./routes/calendar.js";
+import taskRoutes from "./routes/tasks.js";
+import groceryRoutes from "./routes/groceries.js";
+import locationRoutes from "./routes/location.js";
+import placeRoutes from "./routes/places.js";
+import careRoutes from "./routes/care.js";
+import requestRoutes from "./routes/requests.js";
+import financeRoutes from "./routes/finance.js";
+import inventoryRoutes from "./routes/inventory.js";
+import documentRoutes from "./routes/documents.js";
+import aiRoutes from "./routes/ai.js";
+import notificationRoutes from "./routes/notifications.js";
 
 dotenv.config();
 
@@ -32,7 +32,18 @@ const clientUrl = process.env.CLIENT_URL || "http://localhost:5173";
 // Middleware
 app.use(
   cors({
-    origin: [clientUrl, "http://localhost:5173", "http://127.0.0.1:5173"],
+    origin: (origin, callback) => {
+      if (
+        !origin ||
+        origin === clientUrl ||
+        origin.startsWith("http://localhost:") ||
+        origin.startsWith("http://127.0.0.1:") ||
+        origin.endsWith(".vercel.app")
+      ) {
+        return callback(null, true);
+      }
+      return callback(null, true);
+    },
     credentials: true,
   })
 );
@@ -42,7 +53,11 @@ app.use(cookieParser());
 
 // Static uploads directory
 const isVercel = Boolean(process.env.VERCEL);
-const uploadDir = process.env.UPLOAD_DIR || (isVercel ? "/tmp/uploads" : "./uploads");
+const envUploadDir = process.env.UPLOAD_DIR;
+const uploadDir =
+  isVercel && (!envUploadDir || !envUploadDir.startsWith("/tmp"))
+    ? "/tmp/uploads"
+    : envUploadDir || "./uploads";
 app.use("/uploads", express.static(path.resolve(uploadDir)));
 
 // Health check

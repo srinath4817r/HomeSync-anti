@@ -1,9 +1,9 @@
 import { Router } from "express";
-import db from "../db/database";
+import db from "../db/database.js";
 import {
   authenticate,
   AuthenticatedRequest,
-} from "../middleware/auth";
+} from "../middleware/auth.js";
 
 const router = Router();
 

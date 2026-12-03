@@ -10,7 +10,11 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const isVercel = Boolean(process.env.VERCEL);
-const dbPath = process.env.DB_FILE_PATH || (isVercel ? "/tmp/homesync.db" : "./data/homesync.db");
+const envDbPath = process.env.DB_FILE_PATH;
+const dbPath =
+  isVercel && (!envDbPath || !envDbPath.startsWith("/tmp"))
+    ? "/tmp/homesync.db"
+    : envDbPath || "./data/homesync.db";
 const dbDir = path.dirname(dbPath);
 
 if (!fs.existsSync(dbDir)) {
@@ -24,8 +28,12 @@ db.pragma("journal_mode = WAL");
 db.pragma("foreign_keys = ON");
 
 // Run schema initialization
-const schemaPath = path.resolve(__dirname, "schema.sql");
-if (fs.existsSync(schemaPath)) {
+const schemaCandidates = [
+  path.resolve(__dirname, "schema.sql"),
+  path.resolve(process.cwd(), "server/db/schema.sql"),
+];
+const schemaPath = schemaCandidates.find((p) => fs.existsSync(p));
+if (schemaPath) {
   const schema = fs.readFileSync(schemaPath, "utf-8");
   db.exec(schema);
 }
