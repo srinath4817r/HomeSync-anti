@@ -9,6 +9,7 @@ import {
   Map as MapIcon,
   Shield,
   Home,
+  Rotate3d,
 } from "lucide-react";
 import { api } from "../api/client";
 import { Family, NearbyPlace, LocationSnapshot, SavedLocation } from "../types";
@@ -45,6 +46,7 @@ export const MapView: React.FC<MapProps> = ({ family }) => {
   const [sharingEnabled, setSharingEnabled] = useState(false);
   const [precision, setPrecision] = useState<"approximate" | "precise">("precise");
   const [layerMode, setLayerMode] = useState<MapLayerMode>("hybrid");
+  const [is3DMap, setIs3DMap] = useState(false);
   const [mapplsKey, setMapplsKey] = useState<string | null>(null);
   const [mapplsReady, setMapplsReady] = useState(false);
 
@@ -622,6 +624,16 @@ export const MapView: React.FC<MapProps> = ({ family }) => {
 
             <button
               type="button"
+              className={`btn ${is3DMap ? "btn-primary" : "btn-secondary"}`}
+              style={{ padding: "6px 12px", fontSize: "0.8rem" }}
+              onClick={() => setIs3DMap((v) => !v)}
+              title="Toggle 3D perspective map view"
+            >
+              <Rotate3d size={14} /> {is3DMap ? "3D On" : "3D Map"}
+            </button>
+
+            <button
+              type="button"
               className="btn btn-secondary"
               style={{ padding: "6px 12px", fontSize: "0.8rem" }}
               onClick={handleUseMyLocation}
@@ -669,7 +681,7 @@ export const MapView: React.FC<MapProps> = ({ family }) => {
         </div>
       </div>
 
-      {/* Main Map Container */}
+      {/* Main Map Container (supports 3D perspective tilt) */}
       <div
         className="glass-card"
         style={{
@@ -680,11 +692,21 @@ export const MapView: React.FC<MapProps> = ({ family }) => {
           position: "relative",
         }}
       >
-        {mapplsReady ? (
-          <div ref={mapplsContainerRef} style={{ width: "100%", height: "100%", zIndex: 1 }} />
-        ) : (
-          <div ref={mapContainerRef} style={{ width: "100%", height: "100%", zIndex: 1 }} />
-        )}
+        <div
+          style={{
+            width: "100%",
+            height: "100%",
+            transition: "transform 0.5s cubic-bezier(0.22, 1, 0.36, 1)",
+            transform: is3DMap ? "perspective(1150px) rotateX(32deg) scale(1.14)" : "none",
+            transformOrigin: "center 65%",
+          }}
+        >
+          {mapplsReady ? (
+            <div ref={mapplsContainerRef} style={{ width: "100%", height: "100%", zIndex: 1 }} />
+          ) : (
+            <div ref={mapContainerRef} style={{ width: "100%", height: "100%", zIndex: 1 }} />
+          )}
+        </div>
 
         {/* India Map Provider & Live GPS Status Pill */}
         <div

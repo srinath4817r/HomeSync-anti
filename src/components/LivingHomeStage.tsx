@@ -1,33 +1,84 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
-import { Family, FamilyMember } from "../types";
-import { MapPin, Battery, CheckCircle2, Shield, ChevronRight, X } from "lucide-react";
+import { Family, FamilyMember, LocationSnapshot } from "../types";
+import {
+  MapPin,
+  MapPinOff,
+  Battery,
+  CheckCircle2,
+  Shield,
+  ChevronRight,
+  X,
+  Rotate3d,
+  Clock,
+} from "lucide-react";
 
 interface LivingHomeProps {
   family: Family;
   members: FamilyMember[];
+  memberLocations?: LocationSnapshot[];
+  myLocationEnabled?: boolean;
   onNavigate: (view: any) => void;
   activeTasks?: any[];
   activeMeds?: any[];
 }
 
-type CharacterArchetype = "dad" | "mom" | "kid" | "senior";
+type CharacterProfile =
+  | "adult_male"
+  | "adult_female"
+  | "child_girl"
+  | "child_boy"
+  | "senior_female"
+  | "senior_male";
 
-function resolveArchetype(member: FamilyMember, index: number): CharacterArchetype {
+function resolveProfile(member: FamilyMember, index: number): {
+  profile: CharacterProfile;
+  ageLabel: string;
+  genderLabel: string;
+} {
   const role = (member.role || "").toLowerCase();
   const name = (member.name || "").toLowerCase();
-  if (role.includes("child") || role.includes("kid") || role.includes("student")) return "kid";
-  if (role.includes("senior") || role.includes("elder") || role.includes("grand") || role.includes("caregiver")) return "senior";
-  if (role.includes("spouse") || role.includes("mother") || role.includes("mom") || role.includes("wife") || name.includes("sarah")) return "mom";
-  if (role.includes("admin") || role.includes("parent") || role.includes("father") || role.includes("dad")) {
-    return index % 4 === 1 ? "mom" : "dad";
+
+  if (role.includes("child") || role.includes("kid") || role.includes("student")) {
+    const isBoy =
+      name.includes("leo") ||
+      name.includes("aryan") ||
+      name.includes("rohan") ||
+      name.includes("sam") ||
+      index % 2 === 1;
+    return isBoy
+      ? { profile: "child_boy", ageLabel: "9 yrs", genderLabel: "Boy" }
+      : { profile: "child_girl", ageLabel: "8 yrs", genderLabel: "Girl" };
   }
-  const cycle: CharacterArchetype[] = ["dad", "mom", "kid", "senior"];
-  return cycle[index % cycle.length];
+
+  if (role.includes("senior") || role.includes("elder") || role.includes("grand") || role.includes("caregiver")) {
+    const isMale = name.includes("grandpa") || name.includes("dada") || name.includes("nana") || name.includes("raj");
+    return isMale
+      ? { profile: "senior_male", ageLabel: "69 yrs", genderLabel: "Senior Male" }
+      : { profile: "senior_female", ageLabel: "66 yrs", genderLabel: "Senior Female" };
+  }
+
+  if (
+    role.includes("spouse") ||
+    role.includes("mother") ||
+    role.includes("mom") ||
+    role.includes("wife") ||
+    name.includes("sarah") ||
+    name.includes("priya") ||
+    name.includes("anita")
+  ) {
+    return { profile: "adult_female", ageLabel: "33 yrs", genderLabel: "Adult Female" };
+  }
+
+  if (index % 4 === 1) return { profile: "adult_female", ageLabel: "33 yrs", genderLabel: "Adult Female" };
+  if (index % 4 === 2) return { profile: "child_girl", ageLabel: "8 yrs", genderLabel: "Girl" };
+  if (index % 4 === 3) return { profile: "senior_female", ageLabel: "66 yrs", genderLabel: "Senior Female" };
+
+  return { profile: "adult_male", ageLabel: "35 yrs", genderLabel: "Adult Male" };
 }
 
-const ARCHETYPE_STYLES: Record<
-  CharacterArchetype,
+const PROFILE_CONFIG: Record<
+  CharacterProfile,
   {
     shirt: number;
     pants: number;
@@ -35,96 +86,226 @@ const ARCHETYPE_STYLES: Record<
     skin: number;
     shoes: number;
     scale: number;
+    headScale: number;
+    shoulderWidth: number;
     beard?: boolean;
     longHair?: boolean;
-    bobHair?: boolean;
+    pigtails?: boolean;
+    spikyHair?: boolean;
+    bunHair?: boolean;
+    partedSilver?: boolean;
     glasses?: boolean;
     cardigan?: number;
+    skirt?: boolean;
+    lashAccent?: boolean;
   }
 > = {
-  dad: {
-    shirt: 0x8db9dc,
-    pants: 0x765c4e,
-    hair: 0x433028,
-    skin: 0xf6ccb0,
-    shoes: 0x4b382f,
-    scale: 1.04,
+  adult_male: {
+    shirt: 0x7cb0db,
+    pants: 0x5c4a3f,
+    hair: 0x3b2a22,
+    skin: 0xf4c5a6,
+    shoes: 0x3d2e26,
+    scale: 1.07,
+    headScale: 0.96,
+    shoulderWidth: 1.12,
     beard: true,
   },
-  mom: {
-    shirt: 0xe68b67,
-    pants: 0x6f89aa,
-    hair: 0x3b261f,
-    skin: 0xf7cfb5,
-    shoes: 0x4c4048,
-    scale: 0.96,
+  adult_female: {
+    shirt: 0xe68868,
+    pants: 0x627c9e,
+    hair: 0x3a241c,
+    skin: 0xf7ceb4,
+    shoes: 0x4b3f46,
+    scale: 0.97,
+    headScale: 0.98,
+    shoulderWidth: 0.92,
     longHair: true,
+    lashAccent: true,
   },
-  kid: {
-    shirt: 0xf0cc65,
-    pants: 0x4c6e8e,
-    hair: 0x38261e,
-    skin: 0xf8d2b8,
-    shoes: 0xd98a5f,
-    scale: 0.78,
-    bobHair: true,
+  child_girl: {
+    shirt: 0xf2cd5c,
+    pants: 0x45698c,
+    hair: 0x36231a,
+    skin: 0xf8d3b8,
+    shoes: 0xd9845b,
+    scale: 0.72,
+    headScale: 1.12,
+    shoulderWidth: 0.9,
+    pigtails: true,
+    skirt: true,
+    lashAccent: true,
   },
-  senior: {
-    shirt: 0xf3ece4,
-    cardigan: 0xdc865e,
-    pants: 0x5c4f49,
-    hair: 0xd8dfe8,
-    skin: 0xf5cbb0,
+  child_boy: {
+    shirt: 0x5cb892,
+    pants: 0x475569,
+    hair: 0x2f2018,
+    skin: 0xf5caa8,
+    shoes: 0x334155,
+    scale: 0.74,
+    headScale: 1.1,
+    shoulderWidth: 0.95,
+    spikyHair: true,
+  },
+  senior_female: {
+    shirt: 0xf5efe8,
+    cardigan: 0xd9805b,
+    pants: 0x5b4e48,
+    hair: 0xd9e0e8,
+    skin: 0xf3c6aa,
     shoes: 0x453b37,
-    scale: 0.98,
+    scale: 0.95,
+    headScale: 0.99,
+    shoulderWidth: 0.94,
+    bunHair: true,
+    glasses: true,
+    lashAccent: true,
+  },
+  senior_male: {
+    shirt: 0xe2e8f0,
+    cardigan: 0x64748b,
+    pants: 0x475569,
+    hair: 0xd4dce6,
+    skin: 0xf0c1a3,
+    shoes: 0x334155,
+    scale: 1.02,
+    headScale: 0.97,
+    shoulderWidth: 1.05,
+    partedSilver: true,
     glasses: true,
   },
 };
 
-function buildStylizedCharacter(archetype: CharacterArchetype): {
+function createMapSurfaceTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement("canvas");
+  canvas.width = 512;
+  canvas.height = 512;
+  const ctx = canvas.getContext("2d")!;
+
+  // Soft neighborhood map base
+  ctx.fillStyle = "#E8EEF5";
+  ctx.fillRect(0, 0, 512, 512);
+
+  // Subtle green park patches
+  ctx.fillStyle = "#CDE6D5";
+  ctx.beginPath();
+  ctx.ellipse(135, 165, 78, 52, 0.4, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.ellipse(375, 345, 70, 48, -0.3, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Gentle river curve
+  ctx.strokeStyle = "#B3D9F2";
+  ctx.lineWidth = 22;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(20, 410);
+  ctx.bezierCurveTo(150, 355, 290, 445, 495, 360);
+  ctx.stroke();
+
+  // City blocks
+  ctx.fillStyle = "rgba(255, 255, 255, 0.72)";
+  const blocks = [
+    [90, 220, 62, 46],
+    [180, 100, 58, 54],
+    [320, 140, 68, 50],
+    [290, 250, 64, 58],
+    [130, 310, 58, 42],
+  ];
+  blocks.forEach(([x, y, w, h]) => {
+    ctx.fillRect(x, y, w, h);
+  });
+
+  // Arterial & secondary roads
+  ctx.strokeStyle = "#FFFFFF";
+  ctx.lineWidth = 10;
+  ctx.beginPath();
+  ctx.moveTo(0, 256);
+  ctx.lineTo(512, 256);
+  ctx.moveTo(256, 0);
+  ctx.lineTo(256, 512);
+  ctx.stroke();
+
+  ctx.strokeStyle = "rgba(148, 163, 184, 0.35)";
+  ctx.lineWidth = 3;
+  [128, 384].forEach((pos) => {
+    ctx.beginPath();
+    ctx.moveTo(0, pos);
+    ctx.lineTo(512, pos);
+    ctx.moveTo(pos, 0);
+    ctx.lineTo(pos, 512);
+    ctx.stroke();
+  });
+
+  // Concentric radar rings around center Home
+  ctx.strokeStyle = "rgba(59, 130, 246, 0.28)";
+  ctx.lineWidth = 2;
+  [80, 145, 210].forEach((r) => {
+    ctx.beginPath();
+    ctx.arc(256, 256, r, 0, Math.PI * 2);
+    ctx.stroke();
+  });
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function buildStylizedCharacter(
+  profile: CharacterProfile,
+  locationActive: boolean
+): {
   group: THREE.Group;
   headGroup: THREE.Group;
   eyesGroup: THREE.Group;
   rightArmPivot: THREE.Group;
 } {
-  const cfg = ARCHETYPE_STYLES[archetype];
+  const cfg = PROFILE_CONFIG[profile];
   const group = new THREE.Group();
 
-  const skinMat = new THREE.MeshStandardMaterial({ color: cfg.skin, roughness: 0.5, metalness: 0.02 });
-  const shirtMat = new THREE.MeshStandardMaterial({ color: cfg.shirt, roughness: 0.6, metalness: 0.03 });
+  const skinMat = new THREE.MeshStandardMaterial({ color: cfg.skin, roughness: 0.48, metalness: 0.02 });
+  const shirtMat = new THREE.MeshStandardMaterial({ color: cfg.shirt, roughness: 0.58, metalness: 0.03 });
   const pantsMat = new THREE.MeshStandardMaterial({ color: cfg.pants, roughness: 0.68, metalness: 0.02 });
   const hairMat = new THREE.MeshStandardMaterial({ color: cfg.hair, roughness: 0.48, metalness: 0.04 });
   const shoeMat = new THREE.MeshStandardMaterial({ color: cfg.shoes, roughness: 0.55 });
 
+  // Ground Location Ring directly under character on the 3D Map
+  const locRingMat = new THREE.MeshBasicMaterial({
+    color: locationActive ? 0x10b981 : 0x94a3b8,
+    transparent: true,
+    opacity: locationActive ? 0.85 : 0.45,
+  });
+  const locRing = new THREE.Mesh(new THREE.RingGeometry(0.24, 0.3, 28), locRingMat);
+  locRing.rotation.x = -Math.PI / 2;
+  locRing.position.y = 0.008;
+  group.add(locRing);
+
   // Legs & Shoes
-  [-0.085, 0.085].forEach((xOffset) => {
-    const legGeo = new THREE.CapsuleGeometry(0.056, 0.3, 8, 16);
-    const leg = new THREE.Mesh(legGeo, pantsMat);
+  [-0.08, 0.08].forEach((xOffset) => {
+    const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.054, 0.29, 8, 16), pantsMat);
     leg.position.set(xOffset, 0.23, 0);
     leg.castShadow = true;
     leg.receiveShadow = true;
     group.add(leg);
 
-    const shoeGeo = new THREE.SphereGeometry(0.068, 16, 12);
-    const shoe = new THREE.Mesh(shoeGeo, shoeMat);
+    const shoe = new THREE.Mesh(new THREE.SphereGeometry(0.066, 16, 12), shoeMat);
     shoe.scale.set(0.95, 0.58, 1.35);
     shoe.position.set(xOffset, 0.04, 0.025);
     shoe.castShadow = true;
     group.add(shoe);
   });
 
-  if (archetype === "kid") {
-    const skirtGeo = new THREE.CylinderGeometry(0.145, 0.21, 0.2, 20);
-    const skirt = new THREE.Mesh(skirtGeo, pantsMat);
+  if (cfg.skirt) {
+    const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.21, 0.2, 20), pantsMat);
     skirt.position.set(0, 0.38, 0);
     skirt.castShadow = true;
     group.add(skirt);
   }
 
-  // Torso
-  const torsoGeo = new THREE.CapsuleGeometry(0.155, 0.26, 10, 20);
-  const torso = new THREE.Mesh(torsoGeo, shirtMat);
-  torso.scale.set(1.06, 1, 0.84);
+  // Torso proportioned by gender/age
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.15, 0.25, 10, 20), shirtMat);
+  torso.scale.set(cfg.shoulderWidth, 1, 0.84);
   torso.position.set(0, 0.6, 0);
   torso.castShadow = true;
   torso.receiveShadow = true;
@@ -132,9 +313,8 @@ function buildStylizedCharacter(archetype: CharacterArchetype): {
 
   if (cfg.cardigan) {
     const cardMat = new THREE.MeshStandardMaterial({ color: cfg.cardigan, roughness: 0.65 });
-    [-0.09, 0.09].forEach((side) => {
-      const panelGeo = new THREE.CapsuleGeometry(0.082, 0.27, 8, 16);
-      const panel = new THREE.Mesh(panelGeo, cardMat);
+    [-0.088, 0.088].forEach((side) => {
+      const panel = new THREE.Mesh(new THREE.CapsuleGeometry(0.08, 0.26, 8, 16), cardMat);
       panel.position.set(side, 0.59, 0.012);
       panel.scale.set(1, 1, 0.92);
       panel.castShadow = true;
@@ -142,45 +322,45 @@ function buildStylizedCharacter(archetype: CharacterArchetype): {
     });
   }
 
-  // Left Arm
+  // Arms
   const armMat = cfg.cardigan
     ? new THREE.MeshStandardMaterial({ color: cfg.cardigan, roughness: 0.65 })
     : shirtMat;
 
-  const leftArm = new THREE.Mesh(new THREE.CapsuleGeometry(0.046, 0.24, 8, 14), armMat);
-  leftArm.position.set(-0.205, 0.57, 0);
+  const armX = 0.2 * cfg.shoulderWidth;
+  const leftArm = new THREE.Mesh(new THREE.CapsuleGeometry(0.044, 0.23, 8, 14), armMat);
+  leftArm.position.set(-armX, 0.57, 0);
   leftArm.rotation.z = 0.14;
   leftArm.castShadow = true;
   group.add(leftArm);
 
-  const leftHand = new THREE.Mesh(new THREE.SphereGeometry(0.048, 14, 14), skinMat);
-  leftHand.position.set(-0.23, 0.41, 0.015);
+  const leftHand = new THREE.Mesh(new THREE.SphereGeometry(0.046, 14, 14), skinMat);
+  leftHand.position.set(-(armX + 0.025), 0.41, 0.015);
   group.add(leftHand);
 
-  // Right Arm with Shoulder Pivot (for friendly idle gestures / wave)
   const rightArmPivot = new THREE.Group();
-  rightArmPivot.position.set(0.195, 0.69, 0);
-  const rightArm = new THREE.Mesh(new THREE.CapsuleGeometry(0.046, 0.24, 8, 14), armMat);
+  rightArmPivot.position.set(armX - 0.01, 0.69, 0);
+  const rightArm = new THREE.Mesh(new THREE.CapsuleGeometry(0.044, 0.23, 8, 14), armMat);
   rightArm.position.set(0.015, -0.12, 0);
   rightArm.rotation.z = -0.14;
   rightArm.castShadow = true;
   rightArmPivot.add(rightArm);
 
-  const rightHand = new THREE.Mesh(new THREE.SphereGeometry(0.048, 14, 14), skinMat);
+  const rightHand = new THREE.Mesh(new THREE.SphereGeometry(0.046, 14, 14), skinMat);
   rightHand.position.set(0.036, -0.28, 0.015);
   rightArmPivot.add(rightHand);
   group.add(rightArmPivot);
 
   // Neck
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.065, 0.1, 14), skinMat);
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.054, 0.064, 0.09, 14), skinMat);
   neck.position.set(0, 0.81, 0);
   group.add(neck);
 
-  // Head Group
+  // Head Group (age-adjusted headScale)
   const headGroup = new THREE.Group();
   headGroup.position.set(0, 1.0, 0);
+  headGroup.scale.setScalar(cfg.headScale);
 
-  // Clean Rounded Face Head (z front = +0.21)
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.215, 32, 32), skinMat);
   head.scale.set(1, 1.03, 0.98);
   head.castShadow = true;
@@ -188,14 +368,14 @@ function buildStylizedCharacter(archetype: CharacterArchetype): {
 
   // Ears
   [-0.21, 0.21].forEach((ex) => {
-    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.042, 12, 12), skinMat);
+    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.04, 12, 12), skinMat);
     ear.position.set(ex, -0.005, -0.01);
     ear.scale.set(0.65, 1, 0.7);
     headGroup.add(ear);
   });
 
-  // Cute Nose clearly in front
-  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.025, 14, 14), skinMat);
+  // Nose
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.024, 14, 14), skinMat);
   nose.position.set(0, -0.016, 0.222);
   headGroup.add(nose);
 
@@ -208,13 +388,13 @@ function buildStylizedCharacter(archetype: CharacterArchetype): {
     headGroup.add(cheek);
   });
 
-  // Bright Expressive Eyes Group (proud in front of head surface so NEVER clipped)
+  // Bright Expressive Eyes
   const eyesGroup = new THREE.Group();
   const scleraMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
   const pupilMat = new THREE.MeshStandardMaterial({ color: 0x161d29, roughness: 0.12 });
   const glintMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
 
-  [-0.072, 0.072].forEach((ex) => {
+  [-0.072, 0.072].forEach((ex, i) => {
     const sclera = new THREE.Mesh(new THREE.SphereGeometry(0.035, 16, 16), scleraMat);
     sclera.scale.set(1, 1.12, 0.35);
     sclera.position.set(ex, 0.028, 0.206);
@@ -229,25 +409,28 @@ function buildStylizedCharacter(archetype: CharacterArchetype): {
     glint.position.set(ex + 0.009, 0.038, 0.226);
     eyesGroup.add(glint);
 
-    // Eyebrows cleanly above eyes
-    const brow = new THREE.Mesh(new THREE.CapsuleGeometry(0.01, 0.042, 4, 8), hairMat);
-    brow.rotation.z = Math.PI / 2;
+    // Eyebrows (thinner arched for female, stronger for male)
+    const brow = new THREE.Mesh(
+      new THREE.CapsuleGeometry(cfg.lashAccent ? 0.007 : 0.011, 0.042, 4, 8),
+      hairMat
+    );
+    brow.rotation.z = Math.PI / 2 + (cfg.lashAccent ? (i === 0 ? 0.1 : -0.1) : 0);
     brow.position.set(ex, 0.084, 0.205);
     eyesGroup.add(brow);
   });
   headGroup.add(eyesGroup);
 
-  // Warm Upward Smile (clearly visible on front face)
-  const smileGeo = new THREE.TorusGeometry(0.042, 0.0085, 10, 22, Math.PI * 0.72);
-  const smileMat = new THREE.MeshBasicMaterial({ color: 0xa1463e });
-  const smile = new THREE.Mesh(smileGeo, smileMat);
+  // Smile
+  const smile = new THREE.Mesh(
+    new THREE.TorusGeometry(0.042, 0.0085, 10, 22, Math.PI * 0.72),
+    new THREE.MeshBasicMaterial({ color: 0xa1463e })
+  );
   smile.position.set(0, -0.046, 0.208);
   smile.rotation.z = Math.PI * 1.14;
   headGroup.add(smile);
 
-  // Hair & Facial Details (Strictly behind/above front face!)
+  // Hair & Age/Gender Signifiers
   if (cfg.beard) {
-    // Top sculpted hair shifted back so forehead/eyes are 100% open
     const topHair = new THREE.Mesh(
       new THREE.SphereGeometry(0.224, 28, 22, 0, Math.PI * 2, 0, Math.PI * 0.48),
       hairMat
@@ -256,22 +439,15 @@ function buildStylizedCharacter(archetype: CharacterArchetype): {
     topHair.position.set(0, 0.03, -0.032);
     headGroup.add(topHair);
 
-    // Back hair strictly behind z = -0.065
     const backHair = new THREE.Mesh(new THREE.SphereGeometry(0.205, 22, 22), hairMat);
     backHair.position.set(0, 0.01, -0.065);
     headGroup.add(backHair);
 
-    // Neat sculpted chin/jaw beard strictly below mouth (y <= -0.105)
-    const chinBeard = new THREE.Mesh(new THREE.CapsuleGeometry(0.078, 0.08, 8, 16), hairMat);
+    const chinBeard = new THREE.Mesh(new THREE.CapsuleGeometry(0.075, 0.08, 8, 16), hairMat);
     chinBeard.rotation.z = Math.PI / 2;
-    chinBeard.scale.set(0.68, 1.0, 0.72);
+    chinBeard.scale.set(0.66, 1.0, 0.72);
     chinBeard.position.set(0, -0.145, 0.095);
     headGroup.add(chinBeard);
-
-    const jawUnder = new THREE.Mesh(new THREE.SphereGeometry(0.145, 18, 16), hairMat);
-    jawUnder.scale.set(1.05, 0.52, 0.92);
-    jawUnder.position.set(0, -0.155, 0.025);
-    headGroup.add(jawUnder);
   } else if (cfg.longHair) {
     const crown = new THREE.Mesh(
       new THREE.SphereGeometry(0.226, 28, 22, 0, Math.PI * 2, 0, Math.PI * 0.5),
@@ -282,15 +458,15 @@ function buildStylizedCharacter(archetype: CharacterArchetype): {
     headGroup.add(crown);
 
     [-0.185, 0.185].forEach((sx) => {
-      const strand = new THREE.Mesh(new THREE.CapsuleGeometry(0.064, 0.28, 8, 16), hairMat);
-      strand.position.set(sx, -0.09, -0.035);
+      const strand = new THREE.Mesh(new THREE.CapsuleGeometry(0.064, 0.3, 8, 16), hairMat);
+      strand.position.set(sx, -0.1, -0.035);
       headGroup.add(strand);
     });
 
     const backDrape = new THREE.Mesh(new THREE.CapsuleGeometry(0.18, 0.24, 10, 18), hairMat);
     backDrape.position.set(0, -0.08, -0.095);
     headGroup.add(backDrape);
-  } else if (cfg.bobHair) {
+  } else if (cfg.pigtails) {
     const bobCap = new THREE.Mesh(
       new THREE.SphereGeometry(0.228, 28, 22, 0, Math.PI * 2, 0, Math.PI * 0.52),
       hairMat
@@ -299,19 +475,40 @@ function buildStylizedCharacter(archetype: CharacterArchetype): {
     bobCap.position.set(0, 0.032, -0.028);
     headGroup.add(bobCap);
 
-    // High forehead bangs (never covers eyebrows)
-    const bangs = new THREE.Mesh(new THREE.CapsuleGeometry(0.046, 0.16, 8, 14), hairMat);
+    const bangs = new THREE.Mesh(new THREE.CapsuleGeometry(0.044, 0.16, 8, 14), hairMat);
     bangs.rotation.z = Math.PI / 2;
     bangs.position.set(0, 0.155, 0.12);
     headGroup.add(bangs);
 
-    [-0.18, 0.18].forEach((sx) => {
-      const sideBob = new THREE.Mesh(new THREE.CapsuleGeometry(0.062, 0.12, 8, 12), hairMat);
-      sideBob.position.set(sx, -0.02, -0.03);
-      headGroup.add(sideBob);
+    [-0.22, 0.22].forEach((px, pi) => {
+      const puff = new THREE.Mesh(new THREE.SphereGeometry(0.078, 14, 14), hairMat);
+      puff.position.set(px, 0.06, -0.04);
+      headGroup.add(puff);
+      const tie = new THREE.Mesh(
+        new THREE.TorusGeometry(0.04, 0.012, 8, 16),
+        new THREE.MeshBasicMaterial({ color: 0xf0568c })
+      );
+      tie.position.set(px * 0.88, 0.08, -0.03);
+      tie.rotation.y = pi === 0 ? 0.6 : -0.6;
+      headGroup.add(tie);
+    });
+  } else if (cfg.spikyHair) {
+    const cap = new THREE.Mesh(
+      new THREE.SphereGeometry(0.224, 24, 20, 0, Math.PI * 2, 0, Math.PI * 0.5),
+      hairMat
+    );
+    cap.rotation.x = -0.28;
+    cap.position.set(0, 0.03, -0.028);
+    headGroup.add(cap);
+
+    [-0.08, 0, 0.08].forEach((sx, si) => {
+      const tuft = new THREE.Mesh(new THREE.ConeGeometry(0.048, 0.11, 10), hairMat);
+      tuft.position.set(sx, 0.23, 0.04 - Math.abs(si - 1) * 0.03);
+      tuft.rotation.x = 0.28;
+      headGroup.add(tuft);
     });
   } else {
-    // Senior silver hair + cozy top bun + clear round spectacles
+    // Senior Female or Senior Male
     const silverCap = new THREE.Mesh(
       new THREE.SphereGeometry(0.224, 28, 22, 0, Math.PI * 2, 0, Math.PI * 0.5),
       hairMat
@@ -324,12 +521,14 @@ function buildStylizedCharacter(archetype: CharacterArchetype): {
     backSilver.position.set(0, 0.01, -0.065);
     headGroup.add(backSilver);
 
-    const bun = new THREE.Mesh(new THREE.SphereGeometry(0.092, 18, 18), hairMat);
-    bun.position.set(0, 0.23, -0.07);
-    headGroup.add(bun);
+    if (cfg.bunHair) {
+      const bun = new THREE.Mesh(new THREE.SphereGeometry(0.092, 18, 18), hairMat);
+      bun.position.set(0, 0.23, -0.07);
+      headGroup.add(bun);
+    }
 
     if (cfg.glasses) {
-      const frameMat = new THREE.MeshStandardMaterial({ color: 0x5c4f49, metalness: 0.6, roughness: 0.25 });
+      const frameMat = new THREE.MeshStandardMaterial({ color: 0x6b5b52, metalness: 0.65, roughness: 0.25 });
       [-0.072, 0.072].forEach((gx) => {
         const rim = new THREE.Mesh(new THREE.TorusGeometry(0.048, 0.006, 8, 24), frameMat);
         rim.position.set(gx, 0.028, 0.226);
@@ -358,11 +557,14 @@ const DEFAULT_FAMILY_ENSEMBLE: FamilyMember[] = [
 export const LivingHomeStage: React.FC<LivingHomeProps> = ({
   family,
   members,
+  memberLocations = [],
+  myLocationEnabled = false,
   onNavigate,
 }) => {
   const mountRef = useRef<HTMLDivElement>(null);
   const [selectedMember, setSelectedMember] = useState<FamilyMember | null>(null);
   const [hoveredMember, setHoveredMember] = useState<FamilyMember | null>(null);
+  const [isTopView, setIsTopView] = useState(false);
 
   const currentHour = new Date().getHours();
   const timePeriod =
@@ -374,14 +576,13 @@ export const LivingHomeStage: React.FC<LivingHomeProps> = ({
       ? "evening"
       : "night";
 
-  // Always show a warm 4-character family ensemble (real members + companion slots if < 4)
-  const displayMembers: FamilyMember[] = React.useMemo(() => {
+  const displayMembers: FamilyMember[] = useMemo(() => {
     if (members.length >= 4) return members;
     const base = [...members];
     for (const comp of DEFAULT_FAMILY_ENSEMBLE) {
       if (base.length >= 4) break;
-      const compType = resolveArchetype(comp, base.length);
-      const alreadyHas = base.some((m, i) => resolveArchetype(m, i) === compType);
+      const compProfile = resolveProfile(comp, base.length).profile;
+      const alreadyHas = base.some((m, i) => resolveProfile(m, i).profile === compProfile);
       if (!alreadyHas) {
         base.push(comp);
       }
@@ -392,12 +593,36 @@ export const LivingHomeStage: React.FC<LivingHomeProps> = ({
     return base;
   }, [members]);
 
-  const sceneRef = useRef<THREE.Scene | null>(null);
-  const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
-  const avatarMeshesRef = useRef<{ [userId: number]: THREE.Group }>({});
-  const mouseCoordsRef = useRef({ x: 0, y: 0 });
+  // Resolve real location status + last seen info per member
+  const getMemberLocationInfo = (m: FamilyMember, idx: number) => {
+    const snap = memberLocations.find((loc) => loc.user_id === m.user_id);
+    if (snap) {
+      return {
+        isLocationOn: true,
+        statusLabel: "Live GPS Active",
+        lastSeenLabel: `${snap.latitude.toFixed(3)}, ${snap.longitude.toFixed(3)} • ${new Date(snap.recorded_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`,
+      };
+    }
+    if (idx === 0 && myLocationEnabled) {
+      return {
+        isLocationOn: true,
+        statusLabel: "Live GPS Active",
+        lastSeenLabel: "At Residence • Live",
+      };
+    }
+    return {
+      isLocationOn: false,
+      statusLabel: "Location Off",
+      lastSeenLabel: family.home_address
+        ? `Last seen: ${family.home_address}`
+        : "Last seen: At Residence (Location turned off)",
+    };
+  };
+
   const hoveredIdRef = useRef<number | null>(null);
   const selectedIdRef = useRef<number | null>(null);
+  const orbitRef = useRef({ dragging: false, startX: 0, startY: 0, yaw: 0, pitch: 0 });
+  const topViewRef = useRef(isTopView);
 
   useEffect(() => {
     hoveredIdRef.current = hoveredMember?.user_id ?? null;
@@ -408,18 +633,21 @@ export const LivingHomeStage: React.FC<LivingHomeProps> = ({
   }, [selectedMember]);
 
   useEffect(() => {
+    topViewRef.current = isTopView;
+  }, [isTopView]);
+
+  useEffect(() => {
     const container = mountRef.current;
     if (!container) return;
 
-    const width = container.clientWidth || 720;
-    const height = container.clientHeight || 280;
+    const width = container.clientWidth || 440;
+    const height = container.clientHeight || 300;
 
     const scene = new THREE.Scene();
-    sceneRef.current = scene;
 
-    const camera = new THREE.PerspectiveCamera(34, width / height, 0.1, 100);
-    camera.position.set(0, 1.25, 4.65);
-    camera.lookAt(0, 0.72, 0);
+    const camera = new THREE.PerspectiveCamera(36, width / height, 0.1, 100);
+    camera.position.set(0, 1.85, 4.95);
+    camera.lookAt(0, 0.52, 0);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     renderer.setSize(width, height);
@@ -427,20 +655,17 @@ export const LivingHomeStage: React.FC<LivingHomeProps> = ({
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.1;
-    rendererRef.current = renderer;
+    renderer.toneMappingExposure = 1.08;
 
     container.innerHTML = "";
     container.appendChild(renderer.domElement);
 
-    const ambientLight = new THREE.AmbientLight(0xfff7f0, 1.5);
-    scene.add(ambientLight);
+    // Lighting
+    scene.add(new THREE.AmbientLight(0xfff7f0, 1.45));
+    scene.add(new THREE.HemisphereLight(0xf6f8fc, 0xe8d9cf, 0.8));
 
-    const hemiLight = new THREE.HemisphereLight(0xf6f8fc, 0xe8d9cf, 0.85);
-    scene.add(hemiLight);
-
-    const keyLight = new THREE.DirectionalLight(0xfffaf4, 1.4);
-    keyLight.position.set(2.5, 5.2, 4.8);
+    const keyLight = new THREE.DirectionalLight(0xfffaf4, 1.45);
+    keyLight.position.set(2.5, 5.5, 4.5);
     keyLight.castShadow = true;
     keyLight.shadow.mapSize.width = 1024;
     keyLight.shadow.mapSize.height = 1024;
@@ -449,72 +674,144 @@ export const LivingHomeStage: React.FC<LivingHomeProps> = ({
     keyLight.shadow.bias = -0.001;
     scene.add(keyLight);
 
-    const fillLight = new THREE.DirectionalLight(0xdbeafe, 0.65);
-    fillLight.position.set(-3.0, 2.2, 3.2);
+    const fillLight = new THREE.DirectionalLight(0xdbeafe, 0.6);
+    fillLight.position.set(-3.0, 2.2, 3.0);
     scene.add(fillLight);
 
-    // Two-tiered pearl/frosted circular pedestal (Concept 1)
-    const tier1 = new THREE.Mesh(
-      new THREE.CylinderGeometry(2.35, 2.45, 0.1, 64),
-      new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.36, metalness: 0.04 })
-    );
-    tier1.position.y = -0.06;
-    tier1.receiveShadow = true;
-    scene.add(tier1);
+    // Diorama World Group (rotatable in 3D!)
+    const worldGroup = new THREE.Group();
+    scene.add(worldGroup);
 
-    const tier2 = new THREE.Mesh(
-      new THREE.CylinderGeometry(1.95, 2.02, 0.09, 64),
-      new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3, metalness: 0.04 })
+    // 3D Map Diorama Base with real street/park/river/grid CanvasTexture
+    const mapTex = createMapSurfaceTexture();
+    const mapDisc = new THREE.Mesh(
+      new THREE.CylinderGeometry(2.25, 2.34, 0.14, 64),
+      [
+        new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.4 }),
+        new THREE.MeshStandardMaterial({ map: mapTex, roughness: 0.55 }),
+        new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.6 }),
+      ]
     );
-    tier2.position.y = 0.025;
-    tier2.receiveShadow = true;
-    scene.add(tier2);
+    mapDisc.position.y = -0.07;
+    mapDisc.receiveShadow = true;
+    worldGroup.add(mapDisc);
 
-    const rimTorus = new THREE.Mesh(
-      new THREE.TorusGeometry(1.96, 0.016, 12, 64),
-      new THREE.MeshBasicMaterial({ color: 0xdbe3ee, transparent: true, opacity: 0.8 })
+    // 3D Center Home House Landmark on the Map
+    const homeBuilding = new THREE.Group();
+    homeBuilding.position.set(0, 0, -0.82);
+    const houseBody = new THREE.Mesh(
+      new THREE.BoxGeometry(0.46, 0.3, 0.36),
+      new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 })
     );
-    rimTorus.rotation.x = Math.PI / 2;
-    rimTorus.position.y = 0.07;
-    scene.add(rimTorus);
+    houseBody.position.y = 0.15;
+    houseBody.castShadow = true;
+    homeBuilding.add(houseBody);
+
+    const houseRoof = new THREE.Mesh(
+      new THREE.ConeGeometry(0.36, 0.24, 4),
+      new THREE.MeshStandardMaterial({ color: 0xe05a47, roughness: 0.5 })
+    );
+    houseRoof.rotation.y = Math.PI / 4;
+    houseRoof.position.y = 0.42;
+    houseRoof.castShadow = true;
+    homeBuilding.add(houseRoof);
+    worldGroup.add(homeBuilding);
+
+    // 3D Neighborhood Buildings & Trees on Map Perimeter
+    const blockMat = new THREE.MeshStandardMaterial({
+      color: 0xf8fafc,
+      roughness: 0.35,
+      transparent: true,
+      opacity: 0.9,
+    });
+    [
+      [-1.35, -0.65, 0.32, 0.26],
+      [1.38, -0.58, 0.28, 0.34],
+      [-1.42, 0.55, 0.24, 0.22],
+      [1.35, 0.62, 0.3, 0.2],
+    ].forEach(([bx, bz, bw, bh]) => {
+      const bldg = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bw * 0.85), blockMat);
+      bldg.position.set(bx, bh / 2, bz);
+      bldg.castShadow = true;
+      bldg.receiveShadow = true;
+      worldGroup.add(bldg);
+    });
+
+    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x7c5c49, roughness: 0.8 });
+    const leafMat = new THREE.MeshStandardMaterial({ color: 0x5fb487, roughness: 0.65 });
+    [
+      [-0.85, -0.95],
+      [0.88, -0.9],
+      [-1.08, 0.85],
+      [1.06, 0.88],
+    ].forEach(([tx, tz]) => {
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, 0.12, 8), trunkMat);
+      trunk.position.set(tx, 0.06, tz);
+      worldGroup.add(trunk);
+      const canopy = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 12), leafMat);
+      canopy.position.set(tx, 0.18, tz);
+      canopy.castShadow = true;
+      worldGroup.add(canopy);
+    });
+
+    // Place 3D characters at mapped coordinates on the 3D map
+    const mapPositions: [number, number][] = [
+      [-0.9, 0.22],
+      [-0.3, 0.42],
+      [0.35, 0.38],
+      [0.95, 0.18],
+    ];
 
     const avatarGroups: { [userId: number]: THREE.Group } = {};
-    const count = displayMembers.length;
-    const spacing = Math.min(0.76, 2.9 / Math.max(count, 1));
-    const startX = -((count - 1) * spacing) / 2;
-
     displayMembers.forEach((m, idx) => {
-      const archetype = resolveArchetype(m, idx);
-      const { group, headGroup, eyesGroup, rightArmPivot } = buildStylizedCharacter(archetype);
+      const { profile } = resolveProfile(m, idx);
+      const locInfo = getMemberLocationInfo(m, idx);
+      const { group, headGroup, eyesGroup, rightArmPivot } = buildStylizedCharacter(
+        profile,
+        locInfo.isLocationOn
+      );
 
-      const posX = startX + idx * spacing;
-      const posZ = -Math.abs(posX) * 0.14;
-      const baseY = 0.07;
-      group.position.set(posX, baseY, posZ);
+      const [px, pz] = mapPositions[idx % mapPositions.length];
+      group.position.set(px, 0.0, pz);
 
       (group as any).userData = {
         member: m,
         headGroup,
         eyesGroup,
         rightArmPivot,
-        initialY: baseY,
-        initialZ: posZ,
-        initialX: posX,
+        initialY: 0.0,
         phase: idx * 1.15,
-        isHome: idx % 3 !== 2,
       };
 
-      scene.add(group);
+      worldGroup.add(group);
       avatarGroups[m.user_id] = group;
     });
 
-    avatarMeshesRef.current = avatarGroups;
+    // Pointer drag for 3D map rotation + raycast hover/click
+    const handlePointerDown = (e: PointerEvent) => {
+      orbitRef.current.dragging = true;
+      orbitRef.current.startX = e.clientX;
+      orbitRef.current.startY = e.clientY;
+    };
 
-    const handleMouseMove = (e: MouseEvent) => {
+    const handlePointerUp = () => {
+      orbitRef.current.dragging = false;
+    };
+
+    const handlePointerMove = (e: PointerEvent) => {
+      if (orbitRef.current.dragging) {
+        const dx = e.clientX - orbitRef.current.startX;
+        const dy = e.clientY - orbitRef.current.startY;
+        orbitRef.current.startX = e.clientX;
+        orbitRef.current.startY = e.clientY;
+        orbitRef.current.yaw += dx * 0.008;
+        orbitRef.current.pitch = Math.max(-0.25, Math.min(0.45, orbitRef.current.pitch + dy * 0.005));
+        return;
+      }
+
       const rect = container.getBoundingClientRect();
       const x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       const y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-      mouseCoordsRef.current = { x, y };
 
       const raycaster = new THREE.Raycaster();
       raycaster.setFromCamera(new THREE.Vector2(x, y), camera);
@@ -534,7 +831,7 @@ export const LivingHomeStage: React.FC<LivingHomeProps> = ({
         }
       }
       setHoveredMember(null);
-      container.style.cursor = "default";
+      container.style.cursor = "grab";
     };
 
     const handleClick = (e: MouseEvent) => {
@@ -559,7 +856,9 @@ export const LivingHomeStage: React.FC<LivingHomeProps> = ({
       }
     };
 
-    container.addEventListener("mousemove", handleMouseMove);
+    container.addEventListener("pointerdown", handlePointerDown);
+    window.addEventListener("pointerup", handlePointerUp);
+    container.addEventListener("pointermove", handlePointerMove);
     container.addEventListener("click", handleClick);
 
     let animationId: number;
@@ -569,39 +868,40 @@ export const LivingHomeStage: React.FC<LivingHomeProps> = ({
       animationId = requestAnimationFrame(animate);
       const time = clock.getElapsedTime();
 
+      // Smooth 3D map rotation & top/perspective transition
+      worldGroup.rotation.y += (orbitRef.current.yaw - worldGroup.rotation.y) * 0.1;
+      worldGroup.rotation.x += (orbitRef.current.pitch - worldGroup.rotation.x) * 0.1;
+
+      const targetCamY = topViewRef.current ? 4.35 : 1.85;
+      const targetCamZ = topViewRef.current ? 2.4 : 4.95;
+      camera.position.y += (targetCamY - camera.position.y) * 0.08;
+      camera.position.z += (targetCamZ - camera.position.z) * 0.08;
+      camera.lookAt(0, 0.45, 0);
+
       Object.values(avatarGroups).forEach((group) => {
         const uData = group.userData;
         if (!uData) return;
 
-        const floatY = Math.sin(time * 1.7 + uData.phase) * 0.014;
+        const floatY = Math.sin(time * 1.7 + uData.phase) * 0.012;
         const isHovered = hoveredIdRef.current === uData.member.user_id;
         const isSelected = selectedIdRef.current === uData.member.user_id;
 
-        const targetLift = isSelected ? 0.12 : isHovered ? 0.07 : 0;
+        const targetLift = isSelected ? 0.1 : isHovered ? 0.06 : 0;
         group.position.y += (uData.initialY + floatY + targetLift - group.position.y) * 0.12;
 
-        // Subtle friendly idle sway + mouse tracking gaze
-        const idleYaw = Math.sin(time * 0.8 + uData.phase) * 0.06;
-        const targetRotY = mouseCoordsRef.current.x * 0.24 - group.position.x * 0.08 + idleYaw;
-        const targetRotX = -mouseCoordsRef.current.y * 0.08;
-        group.rotation.y += (targetRotY - group.rotation.y) * 0.08;
-
         if (uData.headGroup) {
-          uData.headGroup.rotation.x += (targetRotX - uData.headGroup.rotation.x) * 0.1;
-          uData.headGroup.rotation.y += (targetRotY * 0.4 - uData.headGroup.rotation.y) * 0.1;
-          uData.headGroup.rotation.z = Math.sin(time * 1.2 + uData.phase) * 0.03;
+          uData.headGroup.rotation.y = Math.sin(time * 0.9 + uData.phase) * 0.12;
+          uData.headGroup.rotation.z = Math.sin(time * 1.3 + uData.phase) * 0.03;
         }
 
-        // Natural blinking every ~3.6 seconds
         if (uData.eyesGroup) {
           const blinkCycle = (time + uData.phase * 0.7) % 3.6;
           const blinkScaleY = blinkCycle > 3.45 ? 0.12 : 1;
           uData.eyesGroup.scale.y += (blinkScaleY - uData.eyesGroup.scale.y) * 0.35;
         }
 
-        // Friendly arm wave when hovered/selected, subtle idle sway otherwise
         if (uData.rightArmPivot) {
-          const targetArmZ = isHovered || isSelected ? 0.55 + Math.sin(time * 8) * 0.22 : Math.sin(time * 1.4 + uData.phase) * 0.05;
+          const targetArmZ = isHovered || isSelected ? 0.52 + Math.sin(time * 8) * 0.22 : Math.sin(time * 1.4 + uData.phase) * 0.05;
           uData.rightArmPivot.rotation.z += (targetArmZ - uData.rightArmPivot.rotation.z) * 0.15;
         }
       });
@@ -613,8 +913,8 @@ export const LivingHomeStage: React.FC<LivingHomeProps> = ({
 
     const handleResize = () => {
       if (!container) return;
-      const w = container.clientWidth || 720;
-      const h = container.clientHeight || 280;
+      const w = container.clientWidth || 440;
+      const h = container.clientHeight || 300;
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       renderer.setSize(w, h);
@@ -625,17 +925,19 @@ export const LivingHomeStage: React.FC<LivingHomeProps> = ({
     return () => {
       cancelAnimationFrame(animationId);
       window.removeEventListener("resize", handleResize);
-      container.removeEventListener("mousemove", handleMouseMove);
+      container.removeEventListener("pointerdown", handlePointerDown);
+      window.removeEventListener("pointerup", handlePointerUp);
+      container.removeEventListener("pointermove", handlePointerMove);
       container.removeEventListener("click", handleClick);
       renderer.dispose();
+      mapTex.dispose();
       if (renderer.domElement.parentElement) {
         renderer.domElement.parentElement.removeChild(renderer.domElement);
       }
     };
-  }, [displayMembers, timePeriod]);
+  }, [displayMembers, memberLocations, myLocationEnabled, timePeriod]);
 
-  const activeCount = Math.max(members.length, 1);
-  const homeCount = Math.max(1, Math.round(activeCount * 0.75));
+  const activeLocationCount = displayMembers.filter((m, idx) => getMemberLocationInfo(m, idx).isLocationOn).length;
 
   return (
     <div
@@ -644,339 +946,275 @@ export const LivingHomeStage: React.FC<LivingHomeProps> = ({
         padding: 0,
         overflow: "hidden",
         position: "relative",
+        height: "100%",
+        display: "flex",
+        flexDirection: "column",
+        justifyContent: "space-between",
       }}
     >
-      {/* Top Minimal Floating Actions inside Stage */}
+      {/* Top Compact Stage Header */}
       <div
         style={{
           display: "flex",
           justifyContent: "space-between",
           alignItems: "center",
           flexWrap: "wrap",
-          gap: 10,
-          padding: "16px 22px 6px",
+          gap: 8,
+          padding: "14px 18px 4px",
           position: "relative",
           zIndex: 10,
         }}
       >
         <div>
-          <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
             <span
               style={{
                 fontFamily: "var(--font-display)",
-                fontSize: "1.06rem",
+                fontSize: "0.98rem",
                 fontWeight: 700,
                 color: "var(--text)",
               }}
             >
-              {family.name}
+              3D Family Map
             </span>
             <span
               style={{
                 display: "inline-flex",
                 alignItems: "center",
-                gap: 5,
-                padding: "3px 10px",
+                gap: 4,
+                padding: "2px 9px",
                 borderRadius: "var(--radius-pill)",
-                background: "var(--chip-task-bg)",
-                color: "var(--chip-task)",
-                fontSize: "0.72rem",
+                background: activeLocationCount > 0 ? "var(--chip-task-bg)" : "var(--surface-subtle)",
+                color: activeLocationCount > 0 ? "var(--chip-task)" : "var(--text-muted)",
+                fontSize: "0.68rem",
                 fontWeight: 700,
               }}
             >
-              <span style={{ width: 6, height: 6, borderRadius: "50%", background: "var(--chip-task)" }} />
-              {homeCount} of {activeCount} at Home
+              {activeLocationCount > 0 ? <MapPin size={10} /> : <MapPinOff size={10} />}
+              <span>{activeLocationCount > 0 ? `${activeLocationCount} Live GPS` : "GPS Off"}</span>
             </span>
           </div>
-          <p style={{ fontSize: "0.76rem", color: "var(--text-muted)", marginTop: 2 }}>
-            {timePeriod === "morning"
-              ? "Morning routine active • All systems synced"
-              : timePeriod === "afternoon"
-              ? "Daytime coordination • Household active"
-              : timePeriod === "evening"
-              ? "Evening gathering • Family synced"
-              : "Night mode • Quiet hours active"}
+          <p style={{ fontSize: "0.72rem", color: "var(--text-muted)", marginTop: 1 }}>
+            Drag to rotate 3D map • Tap character
           </p>
         </div>
 
-        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
           <button
             type="button"
             className="action-glass-pill"
-            style={{ fontSize: "0.76rem", padding: "6px 13px" }}
-            onClick={() => onNavigate("Map")}
+            style={{ fontSize: "0.72rem", padding: "5px 10px" }}
+            onClick={() => setIsTopView((v) => !v)}
+            title="Toggle 3D Map angle"
           >
-            <MapPin size={14} color="var(--chip-map)" className="svg-anim-pin" />
-            <span>India Map</span>
+            <Rotate3d size={13} color="var(--accent)" />
+            <span>{isTopView ? "3D Angle" : "Top 3D"}</span>
           </button>
           <button
             type="button"
             className="action-glass-pill"
-            style={{ fontSize: "0.76rem", padding: "6px 13px" }}
-            onClick={() => onNavigate("Family")}
+            style={{ fontSize: "0.72rem", padding: "5px 10px" }}
+            onClick={() => onNavigate("Map")}
           >
-            <Shield size={14} color="var(--accent)" />
-            <span>Manage</span>
+            <MapPin size={13} color="var(--chip-map)" className="svg-anim-pin" />
+            <span>Full Map</span>
           </button>
         </div>
       </div>
 
-      {/* 3D WebGL Viewport + Concept 1 Floating Glass Status Orbs */}
-      <div style={{ position: "relative", width: "100%", height: 270 }}>
+      {/* 3D WebGL Map Diorama + Floating Member Location Status Orbs */}
+      <div style={{ position: "relative", width: "100%", flex: 1, minHeight: 280 }}>
         <div
           ref={mountRef}
           style={{
             width: "100%",
             height: "100%",
+            minHeight: 280,
             position: "relative",
             outline: "none",
           }}
         />
 
-        {/* Left Floating Glass Orb: Home */}
-        <button
-          type="button"
-          className="liquid-status-orb"
-          onClick={() => setSelectedMember(displayMembers[0])}
+        {/* Compact Floating Status Orbs (Shows Location Off / Last Seen cleanly without bottom row!) */}
+        <div
           style={{
             position: "absolute",
-            left: "8%",
-            top: "26%",
+            bottom: 12,
+            left: 12,
+            right: 12,
+            display: "flex",
+            justifyContent: "center",
+            flexWrap: "wrap",
+            gap: 6,
             zIndex: 8,
-            animationDelay: "0s",
+            pointerEvents: "none",
           }}
-          title="Members at Home"
         >
-          <span>Home</span>
-        </button>
-
-        {/* Top-Right Floating Glass Orb: School */}
-        <button
-          type="button"
-          className="liquid-status-orb"
-          onClick={() => setSelectedMember(displayMembers[Math.min(2, displayMembers.length - 1)])}
-          style={{
-            position: "absolute",
-            right: "9%",
-            top: "14%",
-            zIndex: 8,
-            animationDelay: "1.1s",
-          }}
-          title="School & Schedule"
-        >
-          <span>School</span>
-        </button>
-
-        {/* Bottom-Right Floating Glass Orb: Active */}
-        <button
-          type="button"
-          className="liquid-status-orb"
-          onClick={() => onNavigate("Tasks")}
-          style={{
-            position: "absolute",
-            right: "8%",
-            bottom: "16%",
-            zIndex: 8,
-            animationDelay: "2.1s",
-          }}
-          title="Active Household Status"
-        >
-          <span>Active</span>
-        </button>
-      </div>
-
-      {/* Interactive Member Pill Strip */}
-      <div
-        style={{
-          padding: "10px 20px 14px",
-          borderTop: "1px solid var(--border-subtle)",
-          background: "var(--surface-subtle)",
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          flexWrap: "wrap",
-          gap: 10,
-        }}
-      >
-        <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
           {displayMembers.map((m, idx) => {
-            const isSelected = selectedMember?.user_id === m.user_id;
-            const isHovered = hoveredMember?.user_id === m.user_id;
-            const isCompanion = m.user_id < 0;
+            const loc = getMemberLocationInfo(m, idx);
+            const prof = resolveProfile(m, idx);
             return (
               <button
                 key={m.user_id}
                 type="button"
                 onClick={() => setSelectedMember(m)}
                 style={{
-                  background: isSelected ? "var(--surface-elevated)" : "transparent",
-                  border: isSelected ? "1px solid var(--border-strong)" : "1px solid transparent",
-                  padding: "4px 12px",
-                  borderRadius: "var(--radius-pill)",
-                  display: "flex",
+                  pointerEvents: "auto",
+                  display: "inline-flex",
                   alignItems: "center",
-                  gap: 6,
+                  gap: 5,
+                  padding: "4px 10px",
+                  borderRadius: "var(--radius-pill)",
+                  background: "var(--surface-elevated)",
+                  backdropFilter: "var(--glass-blur-sm)",
+                  WebkitBackdropFilter: "var(--glass-blur-sm)",
+                  border: "1px solid var(--border-strong)",
+                  boxShadow: "var(--shadow-sm)",
                   cursor: "pointer",
-                  transition: "all 0.18s ease",
-                  transform: isHovered || isSelected ? "translateY(-1px)" : "none",
-                  boxShadow: isSelected ? "var(--shadow-sm)" : "none",
-                  opacity: isCompanion ? 0.85 : 1,
+                  fontSize: "0.7rem",
+                  fontWeight: 700,
+                  color: "var(--text)",
                 }}
+                title={`${m.name} (${prof.genderLabel}, ${prof.ageLabel}) • ${loc.lastSeenLabel}`}
               >
-                <span
-                  style={{
-                    width: 8,
-                    height: 8,
-                    borderRadius: "50%",
-                    background: idx % 3 === 2 ? "var(--chip-map)" : "var(--chip-task)",
-                  }}
-                />
-                <span style={{ fontSize: "0.78rem", fontWeight: 700, color: "var(--text)" }}>
-                  {m.name.split(" ")[0]}
-                </span>
-                <span style={{ fontSize: "0.7rem", color: "var(--text-muted)" }}>
-                  {isCompanion ? "Family" : idx % 3 === 2 ? "School" : "Home"}
-                </span>
+                {loc.isLocationOn ? (
+                  <MapPin size={11} color="var(--chip-task)" />
+                ) : (
+                  <MapPinOff size={11} color="var(--text-muted)" />
+                )}
+                <span>{m.name.split(" ")[0]}</span>
+                {!loc.isLocationOn && (
+                  <span style={{ fontSize: "0.64rem", color: "var(--text-muted)", fontWeight: 600 }}>
+                    Off
+                  </span>
+                )}
               </button>
             );
           })}
         </div>
-
-        <span style={{ fontSize: "0.73rem", color: "var(--text-muted)" }}>
-          Tap any 3D character or orb to inspect status
-        </span>
       </div>
 
       {/* Selected Member Liquid Glass Detail Drawer */}
-      {selectedMember && (
-        <div
-          style={{
-            position: "absolute",
-            inset: "auto 16px 16px 16px",
-            background: "var(--surface-elevated)",
-            backdropFilter: "var(--glass-blur)",
-            WebkitBackdropFilter: "var(--glass-blur)",
-            border: "1px solid var(--border-strong)",
-            borderRadius: "var(--radius-md)",
-            boxShadow: "var(--shadow-elevated)",
-            padding: "16px 20px",
-            zIndex: 40,
-            animation: "modalPop 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards",
-          }}
-        >
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-              <div
-                style={{
-                  width: 38,
-                  height: 38,
-                  borderRadius: "50%",
-                  background: "var(--accent-gradient)",
-                  color: "#fff",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  fontWeight: 800,
-                  fontSize: "0.95rem",
-                }}
-              >
-                {selectedMember.name.charAt(0).toUpperCase()}
-              </div>
-              <div>
-                <div style={{ fontWeight: 800, fontSize: "0.95rem", color: "var(--text)" }}>
-                  {selectedMember.name}
-                </div>
-                <div style={{ fontSize: "0.74rem", color: "var(--text-muted)" }}>
-                  {(selectedMember.role || "member").replace(/_/g, " ")} •{" "}
-                  {selectedMember.user_id < 0 ? "Household Preview Slot" : "Connected Device"}
-                </div>
-              </div>
-            </div>
+      {selectedMember && (() => {
+        const idx = displayMembers.findIndex((x) => x.user_id === selectedMember.user_id);
+        const prof = resolveProfile(selectedMember, Math.max(idx, 0));
+        const locInfo = getMemberLocationInfo(selectedMember, Math.max(idx, 0));
 
-            <button
-              type="button"
-              className="icon-btn"
-              onClick={() => setSelectedMember(null)}
-              style={{ width: 30, height: 30 }}
-            >
-              <X size={15} />
-            </button>
-          </div>
-
+        return (
           <div
             style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))",
-              gap: 10,
-              margin: "12px 0",
+              position: "absolute",
+              inset: "auto 12px 12px 12px",
+              background: "var(--surface-elevated)",
+              backdropFilter: "var(--glass-blur)",
+              WebkitBackdropFilter: "var(--glass-blur)",
+              border: "1px solid var(--border-strong)",
+              borderRadius: "var(--radius-md)",
+              boxShadow: "var(--shadow-elevated)",
+              padding: "14px 16px",
+              zIndex: 40,
+              animation: "modalPop 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards",
             }}
           >
-            <div
-              style={{
-                padding: "8px 12px",
-                borderRadius: "var(--radius-sm)",
-                background: "var(--surface-subtle)",
-                border: "1px solid var(--border-subtle)",
-              }}
-            >
-              <div style={{ fontSize: "0.7rem", color: "var(--text-muted)", fontWeight: 600 }}>Location</div>
-              <div style={{ fontSize: "0.82rem", fontWeight: 700, color: "var(--chip-task)", display: "flex", alignItems: "center", gap: 4, marginTop: 2 }}>
-                <MapPin size={12} />
-                <span>At Residence</span>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                <div
+                  style={{
+                    width: 34,
+                    height: 34,
+                    borderRadius: "50%",
+                    background: "var(--accent-gradient)",
+                    color: "#fff",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    fontWeight: 800,
+                    fontSize: "0.9rem",
+                  }}
+                >
+                  {selectedMember.name.charAt(0).toUpperCase()}
+                </div>
+                <div>
+                  <div style={{ fontWeight: 800, fontSize: "0.9rem", color: "var(--text)" }}>
+                    {selectedMember.name}
+                  </div>
+                  <div style={{ fontSize: "0.7rem", color: "var(--text-muted)" }}>
+                    {prof.genderLabel} • {prof.ageLabel} • {(selectedMember.role || "member").replace(/_/g, " ")}
+                  </div>
+                </div>
               </div>
+
+              <button
+                type="button"
+                className="icon-btn"
+                onClick={() => setSelectedMember(null)}
+                style={{ width: 28, height: 28 }}
+              >
+                <X size={14} />
+              </button>
             </div>
 
             <div
               style={{
-                padding: "8px 12px",
+                padding: "8px 10px",
                 borderRadius: "var(--radius-sm)",
                 background: "var(--surface-subtle)",
                 border: "1px solid var(--border-subtle)",
+                display: "flex",
+                flexDirection: "column",
+                gap: 4,
+                marginBottom: 10,
               }}
             >
-              <div style={{ fontSize: "0.7rem", color: "var(--text-muted)", fontWeight: 600 }}>Device Battery</div>
-              <div style={{ fontSize: "0.82rem", fontWeight: 700, color: "var(--text)", display: "flex", alignItems: "center", gap: 4, marginTop: 2 }}>
+              <div
+                style={{
+                  fontSize: "0.76rem",
+                  fontWeight: 700,
+                  color: locInfo.isLocationOn ? "var(--chip-task)" : "var(--text-muted)",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 6,
+                }}
+              >
+                {locInfo.isLocationOn ? <MapPin size={13} /> : <MapPinOff size={13} />}
+                <span>{locInfo.statusLabel}</span>
+              </div>
+              <div style={{ fontSize: "0.7rem", color: "var(--text-muted)", display: "flex", alignItems: "center", gap: 5 }}>
+                <Clock size={11} />
+                <span>{locInfo.lastSeenLabel}</span>
+              </div>
+            </div>
+
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "0.72rem", color: "var(--text-muted)" }}>
                 <Battery size={12} color="#10B981" />
-                <span>92% • Active</span>
-              </div>
-            </div>
-
-            <div
-              style={{
-                padding: "8px 12px",
-                borderRadius: "var(--radius-sm)",
-                background: "var(--surface-subtle)",
-                border: "1px solid var(--border-subtle)",
-              }}
-            >
-              <div style={{ fontSize: "0.7rem", color: "var(--text-muted)", fontWeight: 600 }}>Chores Assigned</div>
-              <div style={{ fontSize: "0.82rem", fontWeight: 700, color: "var(--text)", display: "flex", alignItems: "center", gap: 4, marginTop: 2 }}>
+                <span>92%</span>
                 <CheckCircle2 size={12} color="var(--accent)" />
-                <span>Active today</span>
+                <span>Synced</span>
+              </div>
+
+              <div style={{ display: "flex", gap: 6 }}>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  style={{ fontSize: "0.72rem", padding: "5px 10px" }}
+                  onClick={() => onNavigate("Map")}
+                >
+                  Open Map
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  style={{ fontSize: "0.72rem", padding: "5px 10px" }}
+                  onClick={() => onNavigate("Family")}
+                >
+                  <Shield size={11} /> {selectedMember.user_id < 0 ? "Invite" : "Profile"} <ChevronRight size={12} />
+                </button>
               </div>
             </div>
           </div>
-
-          <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 10 }}>
-            <button
-              type="button"
-              className="btn btn-secondary"
-              style={{ fontSize: "0.78rem", padding: "6px 14px" }}
-              onClick={() => onNavigate("Tasks")}
-            >
-              Assign Chore
-            </button>
-            <button
-              type="button"
-              className="btn btn-primary"
-              style={{ fontSize: "0.78rem", padding: "6px 14px" }}
-              onClick={() => onNavigate("Family")}
-            >
-              {selectedMember.user_id < 0 ? "Invite Member" : "View Full Profile"} <ChevronRight size={13} />
-            </button>
-          </div>
-        </div>
-      )}
+        );
+      })()}
     </div>
   );
 };

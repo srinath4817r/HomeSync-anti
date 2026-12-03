@@ -1131,11 +1131,37 @@ a:hover {
   font-weight: 500;
 }
 
-/* Content Panels Grid */
+/* Content Panels Grid & Desktop Hero Split */
+.dashboard-hero-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(350px, 0.95fr);
+  gap: 18px;
+  align-items: stretch;
+}
+
+.dashboard-hero-left {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.dashboard-hero-right {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
 .content-panels-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 16px;
+}
+
+@media (max-width: 1320px) {
+  .content-panels-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
 }
 
 .panel-header {
@@ -1709,6 +1735,9 @@ a:hover {
   }
   .stat-tiles-grid {
     grid-template-columns: repeat(3, 1fr);
+  }
+  .dashboard-hero-split {
+    grid-template-columns: 1fr;
   }
   .content-panels-grid {
     grid-template-columns: 1fr 1fr;
