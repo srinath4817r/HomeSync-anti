@@ -948,8 +948,8 @@ a:hover {
 .action-glass-pill {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 16px;
+  gap: 6px;
+  padding: 7px 14px;
   border-radius: var(--radius-pill);
   background: var(--surface-card);
   backdrop-filter: var(--glass-blur-sm);
@@ -957,7 +957,7 @@ a:hover {
   border: 1px solid var(--border-default);
   box-shadow: var(--shadow-sm);
   color: var(--text);
-  font-size: 0.83rem;
+  font-size: 0.8rem;
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;

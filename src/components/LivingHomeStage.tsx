@@ -334,6 +334,16 @@ export const LivingHomeStage: React.FC<LivingHomeProps> = ({
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
   const avatarMeshesRef = useRef<{ [userId: number]: THREE.Group }>({});
   const mouseCoordsRef = useRef({ x: 0, y: 0 });
+  const hoveredIdRef = useRef<number | null>(null);
+  const selectedIdRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    hoveredIdRef.current = hoveredMember?.user_id ?? null;
+  }, [hoveredMember]);
+
+  useEffect(() => {
+    selectedIdRef.current = selectedMember?.user_id ?? null;
+  }, [selectedMember]);
 
   useEffect(() => {
     const container = mountRef.current;
@@ -345,9 +355,10 @@ export const LivingHomeStage: React.FC<LivingHomeProps> = ({
     const scene = new THREE.Scene();
     sceneRef.current = scene;
 
+    const countForCam = Math.max(members.length, 1);
     const camera = new THREE.PerspectiveCamera(34, width / height, 0.1, 100);
-    camera.position.set(0, 1.35, 5.2);
-    camera.lookAt(0, 0.65, 0);
+    camera.position.set(0, 1.32, countForCam <= 2 ? 4.15 : 4.9);
+    camera.lookAt(0, 0.72, 0);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     renderer.setSize(width, height);
@@ -516,8 +527,8 @@ export const LivingHomeStage: React.FC<LivingHomeProps> = ({
         if (!uData) return;
 
         const floatY = Math.sin(time * 1.6 + uData.phase) * 0.015;
-        const isHovered = hoveredMember?.user_id === uData.member.user_id;
-        const isSelected = selectedMember?.user_id === uData.member.user_id;
+        const isHovered = hoveredIdRef.current === uData.member.user_id;
+        const isSelected = selectedIdRef.current === uData.member.user_id;
 
         const targetLift = isSelected ? 0.14 : isHovered ? 0.08 : 0;
         group.position.y += (uData.initialY + floatY + targetLift - group.position.y) * 0.12;
@@ -558,7 +569,7 @@ export const LivingHomeStage: React.FC<LivingHomeProps> = ({
         renderer.domElement.parentElement.removeChild(renderer.domElement);
       }
     };
-  }, [members, hoveredMember, selectedMember, timePeriod]);
+  }, [members, timePeriod]);
 
   const activeCount = members.length || 4;
   const homeCount = Math.max(1, Math.round(activeCount * 0.75));
