@@ -18,6 +18,7 @@ import { FamilyView } from "./components/FamilyView";
 import { AiModal } from "./components/AiModal";
 import { AuthScreen } from "./components/AuthScreen";
 import { Plus, Shield, Clock } from "lucide-react";
+import "maplibre-gl/dist/maplibre-gl.css";
 import "./styles.css";
 
 const App: React.FC = () => {

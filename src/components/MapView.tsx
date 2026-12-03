@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import L from "leaflet";
+import * as maplibregl from "maplibre-gl";
 import {
   MapPin,
   Compass,
@@ -20,17 +20,59 @@ interface MapProps {
 
 type MapLayerMode = "hybrid" | "satellite" | "street";
 
-// Default India center (New Delhi) used only while acquiring real-time GPS
 const INDIA_DEFAULT_LAT = 28.6139;
 const INDIA_DEFAULT_LNG = 77.2090;
+
+function buildMapLibreStyle(mode: MapLayerMode): maplibregl.StyleSpecification {
+  if (mode === "street") {
+    return {
+      version: 8,
+      sources: {
+        osm: {
+          type: "raster",
+          tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
+          tileSize: 256,
+          maxzoom: 19,
+        },
+      },
+      layers: [{ id: "osm-layer", type: "raster", source: "osm" }],
+    };
+  }
+
+  const layers: maplibregl.LayerSpecification[] = [
+    { id: "satellite", type: "raster", source: "satellite-imagery" },
+  ];
+  const sources: Record<string, maplibregl.SourceSpecification> = {
+    "satellite-imagery": {
+      type: "raster",
+      tiles: [
+        "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+      ],
+      tileSize: 256,
+      maxzoom: 19,
+    },
+  };
+
+  if (mode === "hybrid") {
+    sources["hybrid-labels"] = {
+      type: "raster",
+      tiles: [
+        "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",
+      ],
+      tileSize: 256,
+      maxzoom: 19,
+    };
+    layers.push({ id: "labels", type: "raster", source: "hybrid-labels" });
+  }
+
+  return { version: 8, sources, layers };
+}
 
 export const MapView: React.FC<MapProps> = ({ family }) => {
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapplsContainerRef = useRef<HTMLDivElement>(null);
-  const leafletMapRef = useRef<L.Map | null>(null);
-  const baseLayerRef = useRef<L.TileLayer | null>(null);
-  const labelLayerRef = useRef<L.TileLayer | null>(null);
-  const markersLayerRef = useRef<L.LayerGroup | null>(null);
+  const mapRef = useRef<maplibregl.Map | null>(null);
+  const markersRef = useRef<maplibregl.Marker[]>([]);
   const mapplsMapRef = useRef<any>(null);
   const mapplsMarkersRef = useRef<any[]>([]);
   const lastBroadcastRef = useRef<number>(0);
@@ -46,7 +88,7 @@ export const MapView: React.FC<MapProps> = ({ family }) => {
   const [sharingEnabled, setSharingEnabled] = useState(false);
   const [precision, setPrecision] = useState<"approximate" | "precise">("precise");
   const [layerMode, setLayerMode] = useState<MapLayerMode>("hybrid");
-  const [is3DMap, setIs3DMap] = useState(false);
+  const [is3DMap, setIs3DMap] = useState(true);
   const [mapplsKey, setMapplsKey] = useState<string | null>(null);
   const [mapplsReady, setMapplsReady] = useState(false);
 
@@ -68,7 +110,6 @@ export const MapView: React.FC<MapProps> = ({ family }) => {
   } | null>(null);
   const [gpsStatus, setGpsStatus] = useState<string>("Acquiring live GPS...");
 
-  // Check if Mappls API key is configured on the server
   useEffect(() => {
     let active = true;
     api
@@ -97,21 +138,25 @@ export const MapView: React.FC<MapProps> = ({ family }) => {
         const coords = {
           lat: pos.coords.latitude,
           lng: pos.coords.longitude,
-          accuracy: Math.round(pos.coords.accuracy || 25),
+          accuracy: Math.round(pos.coords.accuracy || 20),
           updatedAt: Date.now(),
         };
         setLiveGps(coords);
         setGpsStatus(`Live GPS ±${coords.accuracy}m`);
 
-        // Automatically center on live GPS on first fix if no home coordinates were saved
         if (!centeredOnFirstGpsRef.current) {
           centeredOnFirstGpsRef.current = true;
           if (!family.home_latitude) {
             setHomeCoords({ lat: coords.lat, lng: coords.lng });
           }
           setCurrentCenter({ lat: coords.lat, lng: coords.lng });
-          if (leafletMapRef.current) {
-            leafletMapRef.current.flyTo([coords.lat, coords.lng], 15);
+          if (mapRef.current) {
+            mapRef.current.flyTo({
+              center: [coords.lng, coords.lat],
+              zoom: 15.8,
+              pitch: is3DMap ? 60 : 0,
+              bearing: is3DMap ? -16 : 0,
+            });
           } else if (mapplsMapRef.current) {
             try {
               mapplsMapRef.current.setCenter?.({ lat: coords.lat, lng: coords.lng });
@@ -139,7 +184,7 @@ export const MapView: React.FC<MapProps> = ({ family }) => {
     };
   }, [family.home_latitude]);
 
-  // Stream real-time GPS to server when sharingEnabled is ON (throttled every 10s)
+  // Stream real-time GPS when sharingEnabled is ON
   useEffect(() => {
     if (!sharingEnabled || !liveGps) return;
     const now = Date.now();
@@ -157,7 +202,7 @@ export const MapView: React.FC<MapProps> = ({ family }) => {
       .catch(() => {});
   }, [sharingEnabled, liveGps, family.id]);
 
-  // Dynamically load Mappls Web SDK v3.0 when MAPPLS_API_KEY is configured
+  // Mappls Web SDK loader when MAPPLS_API_KEY is configured
   useEffect(() => {
     if (!mapplsKey) return;
 
@@ -185,14 +230,12 @@ export const MapView: React.FC<MapProps> = ({ family }) => {
           setMapplsReady(true);
         }
       };
-      script.onerror = () => {
-        setMapplsReady(false);
-      };
+      script.onerror = () => setMapplsReady(false);
       document.body.appendChild(script);
     }
   }, [mapplsKey]);
 
-  // Initialize Mappls native India Map when SDK is ready
+  // Initialize Mappls when key is configured
   useEffect(() => {
     if (!mapplsReady || !mapplsContainerRef.current) return;
     const mappls = (window as any).mappls;
@@ -209,7 +252,6 @@ export const MapView: React.FC<MapProps> = ({ family }) => {
       });
 
       mapplsMapRef.current = map;
-
       return () => {
         try {
           map.remove?.();
@@ -221,59 +263,46 @@ export const MapView: React.FC<MapProps> = ({ family }) => {
     }
   }, [mapplsReady]);
 
-  // Initialize Leaflet Satellite / Hybrid India Map
+  // Initialize MapLibre 3D Satellite Hybrid Map
   useEffect(() => {
-    if (mapplsReady || !mapContainerRef.current || leafletMapRef.current) return;
+    if (mapplsReady || !mapContainerRef.current || mapRef.current) return;
 
-    const map = L.map(mapContainerRef.current, {
-      zoomControl: true,
+    const map = new maplibregl.Map({
+      container: mapContainerRef.current,
+      style: buildMapLibreStyle(layerMode),
+      center: [currentCenter.lng, currentCenter.lat],
+      zoom: 15,
+      pitch: is3DMap ? 60 : 0,
+      bearing: is3DMap ? -16 : 0,
       attributionControl: false,
-    }).setView([currentCenter.lat, currentCenter.lng], 14);
+    });
 
-    const layerGroup = L.layerGroup().addTo(map);
-    markersLayerRef.current = layerGroup;
-    leafletMapRef.current = map;
+    map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "bottom-right");
+    mapRef.current = map;
 
     return () => {
+      markersRef.current.forEach((m) => m.remove());
+      markersRef.current = [];
       map.remove();
-      leafletMapRef.current = null;
-      baseLayerRef.current = null;
-      labelLayerRef.current = null;
+      mapRef.current = null;
     };
   }, [mapplsReady]);
 
-  // Apply Satellite / Hybrid / Street tile layers on Leaflet
+  // Switch Hybrid / Satellite / Street style dynamically
   useEffect(() => {
-    const map = leafletMapRef.current;
-    if (!map || mapplsReady) return;
-
-    if (baseLayerRef.current) {
-      map.removeLayer(baseLayerRef.current);
-      baseLayerRef.current = null;
-    }
-    if (labelLayerRef.current) {
-      map.removeLayer(labelLayerRef.current);
-      labelLayerRef.current = null;
-    }
-
-    if (layerMode === "street") {
-      baseLayerRef.current = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-        maxZoom: 19,
-      }).addTo(map);
-    } else {
-      baseLayerRef.current = L.tileLayer(
-        "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
-        { maxZoom: 19 }
-      ).addTo(map);
-
-      if (layerMode === "hybrid") {
-        labelLayerRef.current = L.tileLayer(
-          "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",
-          { maxZoom: 19 }
-        ).addTo(map);
-      }
-    }
+    if (!mapRef.current || mapplsReady) return;
+    mapRef.current.setStyle(buildMapLibreStyle(layerMode));
   }, [layerMode, mapplsReady]);
+
+  // Smooth Apple Maps 3D Pitch toggle
+  useEffect(() => {
+    if (!mapRef.current || mapplsReady) return;
+    mapRef.current.easeTo({
+      pitch: is3DMap ? 60 : 0,
+      bearing: is3DMap ? -16 : 0,
+      duration: 600,
+    });
+  }, [is3DMap, mapplsReady]);
 
   // Fetch sharing settings, saved locations, and family locations
   useEffect(() => {
@@ -293,7 +322,7 @@ export const MapView: React.FC<MapProps> = ({ family }) => {
     });
   }, [family.id]);
 
-  // Search nearby places when category, radius, or center changes
+  // Search nearby places
   const searchPlaces = async () => {
     try {
       setLoading(true);
@@ -317,7 +346,7 @@ export const MapView: React.FC<MapProps> = ({ family }) => {
     searchPlaces();
   }, [family.id, category, radius, currentCenter.lat, currentCenter.lng]);
 
-  // Update markers for Leaflet or Mappls (including Home Icon Pin & Live GPS Pulse)
+  // Render Markers on MapLibre 3D Map or Mappls
   useEffect(() => {
     if (mapplsReady && mapplsMapRef.current) {
       const mappls = (window as any).mappls;
@@ -333,7 +362,7 @@ export const MapView: React.FC<MapProps> = ({ family }) => {
           const homeMarker = new mappls.Marker({
             map: mapplsMapRef.current,
             position: { lat: homeCoords.lat, lng: homeCoords.lng },
-            popupHtml: `<b>🏠 ${family.name} (Home)</b>`,
+            popupHtml: `<b>${family.name} (Home)</b>`,
           });
           mapplsMarkersRef.current.push(homeMarker);
 
@@ -341,128 +370,134 @@ export const MapView: React.FC<MapProps> = ({ family }) => {
             const gpsMarker = new mappls.Marker({
               map: mapplsMapRef.current,
               position: { lat: liveGps.lat, lng: liveGps.lng },
-              popupHtml: `<b>Your Live GPS</b><br>Accuracy: ±${liveGps.accuracy}m`,
+              popupHtml: `<b>Your Live GPS</b><br>±${liveGps.accuracy}m`,
             });
             mapplsMarkersRef.current.push(gpsMarker);
           }
 
           memberLocations.forEach((m) => {
-            const mm = new mappls.Marker({
-              map: mapplsMapRef.current,
-              position: { lat: m.latitude, lng: m.longitude },
-              popupHtml: `<b>${m.name}</b><br>Precision: ${m.precision}`,
-            });
-            mapplsMarkersRef.current.push(mm);
+            mapplsMarkersRef.current.push(
+              new mappls.Marker({
+                map: mapplsMapRef.current,
+                position: { lat: m.latitude, lng: m.longitude },
+                popupHtml: `<b>${m.name}</b><br>${m.precision}`,
+              })
+            );
           });
 
           places.forEach((p) => {
-            const pm = new mappls.Marker({
-              map: mapplsMapRef.current,
-              position: { lat: p.latitude, lng: p.longitude },
-              popupHtml: `<b>${p.name}</b><br>${p.address || p.category}`,
-            });
-            mapplsMarkersRef.current.push(pm);
+            mapplsMarkersRef.current.push(
+              new mappls.Marker({
+                map: mapplsMapRef.current,
+                position: { lat: p.latitude, lng: p.longitude },
+                popupHtml: `<b>${p.name}</b><br>${p.address || p.category}`,
+              })
+            );
           });
         } catch {}
       }
       return;
     }
 
-    if (!markersLayerRef.current || !leafletMapRef.current) return;
-    markersLayerRef.current.clearLayers();
+    if (!mapRef.current) return;
+    markersRef.current.forEach((m) => m.remove());
+    markersRef.current = [];
 
-    // 1. Animated Home Icon Pin at Household Home
-    const homeIcon = L.divIcon({
-      className: "custom-home-pin",
-      html: `
-        <div style="position:relative;width:42px;height:42px;display:flex;align-items:center;justify-content:center;">
-          <div style="position:absolute;inset:0;border-radius:50%;background:rgba(59,130,246,0.28);animation:gpsPulseRing 2.2s ease-out infinite;"></div>
-          <div style="position:relative;background:linear-gradient(135deg,#3B82F6,#8B5CF6);color:#fff;width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 16px rgba(59,130,246,0.55);border:2.5px solid #fff;">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
-          </div>
+    // 1. Home Pin
+    const homeEl = document.createElement("div");
+    homeEl.innerHTML = `
+      <div style="position:relative;width:42px;height:42px;display:flex;align-items:center;justify-content:center;cursor:pointer;">
+        <div style="position:absolute;inset:0;border-radius:50%;background:rgba(59,130,246,0.32);animation:gpsPulseRing 2.2s ease-out infinite;"></div>
+        <div style="position:relative;background:linear-gradient(135deg,#3B82F6,#8B5CF6);color:#fff;width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 16px rgba(59,130,246,0.55);border:2.5px solid #fff;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
         </div>
-      `,
-      iconSize: [42, 42],
-      iconAnchor: [21, 21],
-    });
-    L.marker([homeCoords.lat, homeCoords.lng], { icon: homeIcon })
-      .bindPopup(`<b>Home • ${family.name}</b><br>${homeCoords.lat.toFixed(5)}, ${homeCoords.lng.toFixed(5)}`)
-      .addTo(markersLayerRef.current);
+      </div>
+    `;
+    const homeMarker = new maplibregl.Marker({ element: homeEl })
+      .setLngLat([homeCoords.lng, homeCoords.lat])
+      .setPopup(new maplibregl.Popup({ offset: 18 }).setHTML(`<b>Home • ${family.name}</b>`))
+      .addTo(mapRef.current);
+    markersRef.current.push(homeMarker);
 
-    // 2. Real-Time Live GPS Beacon & Accuracy Circle
+    // 2. Real-Time Live GPS Beacon
     if (liveGps) {
-      L.circle([liveGps.lat, liveGps.lng], {
-        radius: Math.min(liveGps.accuracy, 500),
-        color: "#0EA5E9",
-        fillColor: "#38BDF8",
-        fillOpacity: 0.16,
-        weight: 1.5,
-      }).addTo(markersLayerRef.current);
-
-      const liveGpsIcon = L.divIcon({
-        className: "live-gps-pin",
-        html: `
-          <div style="position:relative;width:28px;height:28px;display:flex;align-items:center;justify-content:center;">
-            <div style="position:absolute;inset:0;border-radius:50%;background:rgba(14,165,233,0.4);animation:gpsPulseRing 1.6s ease-out infinite;"></div>
-            <div style="position:relative;width:14px;height:14px;border-radius:50%;background:#0284C7;border:3px solid #fff;box-shadow:0 2px 8px rgba(2,132,199,0.7);"></div>
-          </div>
-        `,
-        iconSize: [28, 28],
-        iconAnchor: [14, 14],
-      });
-      L.marker([liveGps.lat, liveGps.lng], { icon: liveGpsIcon })
-        .bindPopup(`<b>Your Real-Time GPS</b><br>Lat: ${liveGps.lat.toFixed(5)}, Lng: ${liveGps.lng.toFixed(5)}<br>Accuracy: ±${liveGps.accuracy}m`)
-        .addTo(markersLayerRef.current);
+      const gpsEl = document.createElement("div");
+      gpsEl.innerHTML = `
+        <div style="position:relative;width:28px;height:28px;display:flex;align-items:center;justify-content:center;cursor:pointer;">
+          <div style="position:absolute;inset:0;border-radius:50%;background:rgba(14,165,233,0.42);animation:gpsPulseRing 1.6s ease-out infinite;"></div>
+          <div style="position:relative;width:14px;height:14px;border-radius:50%;background:#0284C7;border:3px solid #fff;box-shadow:0 2px 8px rgba(2,132,199,0.7);"></div>
+        </div>
+      `;
+      markersRef.current.push(
+        new maplibregl.Marker({ element: gpsEl })
+          .setLngLat([liveGps.lng, liveGps.lat])
+          .setPopup(
+            new maplibregl.Popup({ offset: 14 }).setHTML(
+              `<b>Your Real-Time GPS</b><br>${liveGps.lat.toFixed(5)}, ${liveGps.lng.toFixed(5)}<br>±${liveGps.accuracy}m`
+            )
+          )
+          .addTo(mapRef.current)
+      );
     }
 
-    // 3. Saved household locations
+    // 3. Saved Household Locations
     savedLocations.forEach((loc) => {
-      const savedIcon = L.divIcon({
-        className: "saved-pin",
-        html: `<div style="background:#D97706;color:#fff;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;box-shadow:0 0 12px rgba(217,119,6,0.5);border:2px solid #fff;font-weight:700;font-size:11px;">★</div>`,
-        iconSize: [28, 28],
-        iconAnchor: [14, 14],
-      });
-      L.marker([loc.latitude, loc.longitude], { icon: savedIcon })
-        .bindPopup(`<b>${loc.name}</b><br>${loc.category}${loc.address ? `<br>${loc.address}` : ""}`)
-        .addTo(markersLayerRef.current!);
+      const el = document.createElement("div");
+      el.innerHTML = `<div style="background:#D97706;color:#fff;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 10px rgba(0,0,0,0.35);border:2px solid #fff;font-weight:700;font-size:11px;cursor:pointer;">★</div>`;
+      markersRef.current.push(
+        new maplibregl.Marker({ element: el })
+          .setLngLat([loc.longitude, loc.latitude])
+          .setPopup(new maplibregl.Popup({ offset: 14 }).setHTML(`<b>${loc.name}</b><br>${loc.category}`))
+          .addTo(mapRef.current!)
+      );
     });
 
-    // 4. Member locations
+    // 4. Member Locations
     memberLocations.forEach((m) => {
-      const memberIcon = L.divIcon({
-        className: "member-pin",
-        html: `<div style="background:#059669;color:#fff;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;box-shadow:0 0 14px rgba(5,150,105,0.55);border:2px solid #fff;font-weight:700;font-size:12px;">${m.name.charAt(0)}</div>`,
-        iconSize: [32, 32],
-        iconAnchor: [16, 16],
-      });
-      L.marker([m.latitude, m.longitude], { icon: memberIcon })
-        .bindPopup(`<b>${m.name}</b><br>Precision: ${m.precision}<br>Updated: ${new Date(m.recorded_at).toLocaleTimeString()}`)
-        .addTo(markersLayerRef.current!);
+      const el = document.createElement("div");
+      el.innerHTML = `<div style="background:#059669;color:#fff;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 12px rgba(5,150,105,0.55);border:2px solid #fff;font-weight:700;font-size:12px;cursor:pointer;">${m.name.charAt(0)}</div>`;
+      markersRef.current.push(
+        new maplibregl.Marker({ element: el })
+          .setLngLat([m.longitude, m.latitude])
+          .setPopup(
+            new maplibregl.Popup({ offset: 16 }).setHTML(
+              `<b>${m.name}</b><br>Precision: ${m.precision}<br>Updated: ${new Date(m.recorded_at).toLocaleTimeString()}`
+            )
+          )
+          .addTo(mapRef.current!)
+      );
     });
 
-    // 5. Place markers
+    // 5. Place Markers
     places.forEach((p) => {
-      const placeIcon = L.divIcon({
-        className: "place-pin",
-        html: `<div style="background:#0284C7;color:#fff;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;box-shadow:0 0 10px rgba(2,132,199,0.5);border:2px solid #fff;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg></div>`,
-        iconSize: [28, 28],
-        iconAnchor: [14, 14],
-      });
-      L.marker([p.latitude, p.longitude], { icon: placeIcon })
-        .bindPopup(`<b>${p.name}</b><br>${p.address || p.category}<br>${p.distance_meters ? `${p.distance_meters}m away` : ""}`)
-        .addTo(markersLayerRef.current!);
+      const el = document.createElement("div");
+      el.innerHTML = `<div style="background:#0284C7;color:#fff;width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 10px rgba(2,132,199,0.5);border:2px solid #fff;cursor:pointer;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg></div>`;
+      markersRef.current.push(
+        new maplibregl.Marker({ element: el })
+          .setLngLat([p.longitude, p.latitude])
+          .setPopup(
+            new maplibregl.Popup({ offset: 14 }).setHTML(
+              `<b>${p.name}</b><br>${p.address || p.category}${p.distance_meters ? `<br>${p.distance_meters}m away` : ""}`
+            )
+          )
+          .addTo(mapRef.current!)
+      );
     });
   }, [places, memberLocations, savedLocations, homeCoords, liveGps, mapplsReady, family.name]);
 
-  const focusCoordinates = (lat: number, lng: number, zoom = 16) => {
+  const focusCoordinates = (lat: number, lng: number, zoom = 16.2) => {
     if (mapplsReady && mapplsMapRef.current) {
       try {
         mapplsMapRef.current.setCenter?.({ lat, lng });
         mapplsMapRef.current.setZoom?.(zoom);
       } catch {}
-    } else if (leafletMapRef.current) {
-      leafletMapRef.current.flyTo([lat, lng], zoom);
+    } else if (mapRef.current) {
+      mapRef.current.flyTo({
+        center: [lng, lat],
+        zoom,
+        pitch: is3DMap ? 60 : 0,
+        bearing: is3DMap ? -16 : 0,
+      });
     }
   };
 
@@ -507,7 +542,7 @@ export const MapView: React.FC<MapProps> = ({ family }) => {
   const handleUseMyLocation = () => {
     if (liveGps) {
       setCurrentCenter({ lat: liveGps.lat, lng: liveGps.lng });
-      focusCoordinates(liveGps.lat, liveGps.lng, 16);
+      focusCoordinates(liveGps.lat, liveGps.lng, 16.2);
       return;
     }
     if (navigator.geolocation) {
@@ -517,16 +552,16 @@ export const MapView: React.FC<MapProps> = ({ family }) => {
           const coords = {
             lat: pos.coords.latitude,
             lng: pos.coords.longitude,
-            accuracy: Math.round(pos.coords.accuracy || 25),
+            accuracy: Math.round(pos.coords.accuracy || 20),
             updatedAt: Date.now(),
           };
           setLiveGps(coords);
           setGpsStatus(`Live GPS ±${coords.accuracy}m`);
           setCurrentCenter({ lat: coords.lat, lng: coords.lng });
-          focusCoordinates(coords.lat, coords.lng, 16);
+          focusCoordinates(coords.lat, coords.lng, 16.2);
         },
         () => {
-          setGpsStatus("Enable location permission in browser to get exact GPS");
+          setGpsStatus("Enable location permission in browser");
         },
         { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
       );
@@ -541,7 +576,7 @@ export const MapView: React.FC<MapProps> = ({ family }) => {
         home_longitude: target.lng,
       });
       setHomeCoords({ lat: target.lat, lng: target.lng });
-      focusCoordinates(target.lat, target.lng, 16);
+      focusCoordinates(target.lat, target.lng, 16.2);
     } catch (err: any) {
       alert(err.message || "Unable to save Home coordinates");
     }
@@ -552,7 +587,6 @@ export const MapView: React.FC<MapProps> = ({ family }) => {
       {/* Location Sharing Controls & Search Bar */}
       <div className="glass-card" style={{ padding: "14px 20px" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
-          {/* Category Select */}
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
             <span style={{ fontSize: "0.82rem", fontWeight: 700, color: "var(--text-muted)" }}>INDIA NEARBY:</span>
             {[
@@ -575,7 +609,6 @@ export const MapView: React.FC<MapProps> = ({ family }) => {
             ))}
           </div>
 
-          {/* Map Layer, Precision & Real-time GPS Controls */}
           <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
             {!mapplsReady && (
               <div
@@ -627,7 +660,7 @@ export const MapView: React.FC<MapProps> = ({ family }) => {
               className={`btn ${is3DMap ? "btn-primary" : "btn-secondary"}`}
               style={{ padding: "6px 12px", fontSize: "0.8rem" }}
               onClick={() => setIs3DMap((v) => !v)}
-              title="Toggle 3D perspective map view"
+              title="Toggle 3D Apple-Maps-style Satellite Perspective"
             >
               <Rotate3d size={14} /> {is3DMap ? "3D On" : "3D Map"}
             </button>
@@ -681,7 +714,7 @@ export const MapView: React.FC<MapProps> = ({ family }) => {
         </div>
       </div>
 
-      {/* Main Map Container (supports 3D perspective tilt) */}
+      {/* Main Real 3D Satellite Hybrid Map Container */}
       <div
         className="glass-card"
         style={{
@@ -692,21 +725,11 @@ export const MapView: React.FC<MapProps> = ({ family }) => {
           position: "relative",
         }}
       >
-        <div
-          style={{
-            width: "100%",
-            height: "100%",
-            transition: "transform 0.5s cubic-bezier(0.22, 1, 0.36, 1)",
-            transform: is3DMap ? "perspective(1150px) rotateX(32deg) scale(1.14)" : "none",
-            transformOrigin: "center 65%",
-          }}
-        >
-          {mapplsReady ? (
-            <div ref={mapplsContainerRef} style={{ width: "100%", height: "100%", zIndex: 1 }} />
-          ) : (
-            <div ref={mapContainerRef} style={{ width: "100%", height: "100%", zIndex: 1 }} />
-          )}
-        </div>
+        {mapplsReady ? (
+          <div ref={mapplsContainerRef} style={{ width: "100%", height: "100%", zIndex: 1 }} />
+        ) : (
+          <div ref={mapContainerRef} style={{ width: "100%", height: "100%", zIndex: 1 }} />
+        )}
 
         {/* India Map Provider & Live GPS Status Pill */}
         <div
@@ -735,8 +758,8 @@ export const MapView: React.FC<MapProps> = ({ family }) => {
             {mapplsReady
               ? "Mappls India Maps"
               : layerMode === "street"
-              ? "India Street • Mappls Ready"
-              : "India Satellite • Mappls Ready"}
+              ? "India Street 3D • Mappls Ready"
+              : "India Satellite 3D • Mappls Ready"}
           </span>
           <span style={{ opacity: 0.4 }}>•</span>
           <span style={{ color: liveGps ? "var(--chip-task)" : "var(--text-muted)" }}>{gpsStatus}</span>
@@ -747,7 +770,7 @@ export const MapView: React.FC<MapProps> = ({ family }) => {
             style={{
               position: "absolute",
               bottom: 16,
-              right: 16,
+              left: 16,
               background: "var(--surface-elevated)",
               backdropFilter: "var(--glass-blur-sm)",
               WebkitBackdropFilter: "var(--glass-blur-sm)",
@@ -798,7 +821,7 @@ export const MapView: React.FC<MapProps> = ({ family }) => {
                   justifyContent: "space-between",
                   cursor: "pointer",
                 }}
-                onClick={() => focusCoordinates(place.latitude, place.longitude, 16)}
+                onClick={() => focusCoordinates(place.latitude, place.longitude, 16.5)}
               >
                 <div>
                   <div style={{ fontWeight: 700, fontSize: "0.95rem" }}>{place.name}</div>

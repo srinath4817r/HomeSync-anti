@@ -158,161 +158,159 @@ export const DashboardView: React.FC<DashboardProps> = ({
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 18, minWidth: 0, width: "100%" }}>
-      {/* 1. DESKTOP VISION SPLIT: Main Workspace Left + 3D Family Map Right Corner */}
-      <div className="dashboard-hero-split">
-        <div className="dashboard-hero-left">
-          {/* Greeting & Weather Glass Pill */}
-          <div className="hero-row">
-            <div className="desktop-hero-text">
-              <div className="hero-date">{dateStr}</div>
-              <h2 className="hero-headline">{timeGreeting}, {greetingName}</h2>
-              <p className="hero-subline">
-                Welcome home to <strong>{family.name}</strong> • Living household presence active
-              </p>
-            </div>
-
-            <div className="mobile-hero-text">
-              <h2 className="hero-headline">{timeGreeting}, {greetingName}</h2>
-              <p className="hero-subline">{family.name} • Household active</p>
-            </div>
-
-            <div className="weather-chip">
-              <Sun size={24} strokeWidth={1.8} color="#F59E0B" />
-              <div>
-                <div className="weather-temp">28°C</div>
-                <div className="weather-desc">Partly cloudy</div>
-              </div>
-            </div>
-          </div>
-
-          {/* Quick Actions */}
-          <div
-            className="quick-actions-row desktop-quick-actions no-scrollbar"
-            style={{
-              padding: "2px 0",
-              display: "flex",
-              alignItems: "center",
-              flexWrap: "wrap",
-              gap: 8,
-            }}
-          >
-            <button
-              type="button"
-              className="btn-primary-filled"
-              onClick={() => onNavigate("Tasks")}
-            >
-              <Plus size={16} strokeWidth={2.2} />
-              <span>Add to Household</span>
-            </button>
-
-            <button
-              type="button"
-              className="action-glass-pill"
-              onClick={() => onNavigate("Tasks")}
-            >
-              <div className="chip-icon chip-task">
-                <CheckSquare size={14} strokeWidth={1.8} />
-              </div>
-              <span>New Chore</span>
-            </button>
-
-            <button
-              type="button"
-              className="action-glass-pill"
-              onClick={() => onNavigate("Groceries")}
-            >
-              <div className="chip-icon chip-grocery">
-                <ShoppingBag size={14} strokeWidth={1.8} />
-              </div>
-              <span>Add Grocery</span>
-            </button>
-
-            <button
-              type="button"
-              className="action-glass-pill"
-              onClick={() => onNavigate("Care")}
-            >
-              <div className="chip-icon chip-medicine">
-                <HeartPulse size={14} strokeWidth={1.8} className="svg-anim-heart" />
-              </div>
-              <span>Log Medicine</span>
-            </button>
-
-            <button
-              type="button"
-              className="action-glass-pill"
-              onClick={() => onNavigate("Calendar")}
-            >
-              <div className="chip-icon chip-event">
-                <Calendar size={14} strokeWidth={1.8} />
-              </div>
-              <span>Schedule Event</span>
-            </button>
-
-            <button
-              type="button"
-              className="action-glass-pill"
-              onClick={() => onNavigate("Finance")}
-            >
-              <div className="chip-icon chip-bills">
-                <CreditCard size={14} strokeWidth={1.8} />
-              </div>
-              <span>Add Bill</span>
-            </button>
-          </div>
-
-          {/* Mobile Quick Actions Grid */}
-          <div className="mobile-quick-actions-grid">
-            <button type="button" className="mobile-action-tile" onClick={() => onNavigate("Tasks")}>
-              <div className="mobile-action-tile-icon" style={{ color: "var(--chip-task)" }}>
-                <CheckSquare size={20} strokeWidth={1.9} />
-              </div>
-              <span className="mobile-action-tile-label">Chores</span>
-            </button>
-            <button type="button" className="mobile-action-tile" onClick={() => onNavigate("Groceries")}>
-              <div className="mobile-action-tile-icon" style={{ color: "var(--chip-grocery)" }}>
-                <ShoppingBag size={20} strokeWidth={1.9} />
-              </div>
-              <span className="mobile-action-tile-label">Grocery</span>
-            </button>
-            <button type="button" className="mobile-action-tile" onClick={() => onNavigate("Care")}>
-              <div className="mobile-action-tile-icon" style={{ color: "var(--chip-medicine)" }}>
-                <HeartPulse size={20} strokeWidth={1.9} className="svg-anim-heart" />
-              </div>
-              <span className="mobile-action-tile-label">Care</span>
-            </button>
-            <button type="button" className="mobile-action-tile" onClick={() => onNavigate("Map")}>
-              <div className="mobile-action-tile-icon" style={{ color: "var(--chip-map)" }}>
-                <MapPin size={20} strokeWidth={1.9} className="svg-anim-pin" />
-              </div>
-              <span className="mobile-action-tile-label">India Map</span>
-            </button>
-          </div>
-
-          {/* Today's Rhythm fills main desktop workspace */}
-          <DayTimeline
-            events={todayEvents}
-            onNavigateCalendar={() => onNavigate("Calendar")}
-          />
+      {/* 1. HERO ROW: Greeting & Weather Glass Pill */}
+      <div className="hero-row">
+        <div className="desktop-hero-text">
+          <div className="hero-date">{dateStr}</div>
+          <h2 className="hero-headline">{timeGreeting}, {greetingName}</h2>
+          <p className="hero-subline">
+            Welcome home to <strong>{family.name}</strong> • Living household presence active
+          </p>
         </div>
 
-        {/* Right Corner: 3D Mapped Family Stage */}
-        <div className="dashboard-hero-right">
-          <LivingHomeStage
-            family={family}
-            members={members}
-            memberLocations={memberLocations}
-            myLocationEnabled={myLocationEnabled}
-            onNavigate={onNavigate}
-            activeTasks={tasks}
-            activeMeds={upcomingMedicine}
-          />
+        <div className="mobile-hero-text">
+          <h2 className="hero-headline">{timeGreeting}, {greetingName}</h2>
+          <p className="hero-subline">{family.name} • Household active</p>
+        </div>
+
+        <div className="weather-chip">
+          <Sun size={24} strokeWidth={1.8} color="#F59E0B" />
+          <div>
+            <div className="weather-temp">28°C</div>
+            <div className="weather-desc">Partly cloudy</div>
+          </div>
         </div>
       </div>
 
-      {/* 2. BOTTOM BENTO ROW: Medicine & Care, Chores & Tasks, Shared Groceries, Household Bills */}
-      <div className="content-panels-grid">
-        {/* Panel 0: Medicine & Care with Liquid Glass Progress Ring */}
+      {/* 2. FULL-WIDTH RECTANGULAR 3D SATELLITE HYBRID MAP + 3D FAMILY CHARACTERS */}
+      <LivingHomeStage
+        family={family}
+        members={members}
+        memberLocations={memberLocations}
+        myLocationEnabled={myLocationEnabled}
+        onNavigate={onNavigate}
+        activeTasks={tasks}
+        activeMeds={upcomingMedicine}
+      />
+
+      {/* 3. QUICK ACTIONS ROW */}
+      <div
+        className="quick-actions-row desktop-quick-actions no-scrollbar"
+        style={{
+          padding: "2px 0",
+          display: "flex",
+          alignItems: "center",
+          flexWrap: "wrap",
+          gap: 8,
+        }}
+      >
+        <button
+          type="button"
+          className="btn-primary-filled"
+          onClick={() => onNavigate("Tasks")}
+        >
+          <Plus size={16} strokeWidth={2.2} />
+          <span>Add to Household</span>
+        </button>
+
+        <button
+          type="button"
+          className="action-glass-pill"
+          onClick={() => onNavigate("Tasks")}
+        >
+          <div className="chip-icon chip-task">
+            <CheckSquare size={14} strokeWidth={1.8} />
+          </div>
+          <span>New Chore</span>
+        </button>
+
+        <button
+          type="button"
+          className="action-glass-pill"
+          onClick={() => onNavigate("Groceries")}
+        >
+          <div className="chip-icon chip-grocery">
+            <ShoppingBag size={14} strokeWidth={1.8} />
+          </div>
+          <span>Add Grocery</span>
+        </button>
+
+        <button
+          type="button"
+          className="action-glass-pill"
+          onClick={() => onNavigate("Care")}
+        >
+          <div className="chip-icon chip-medicine">
+            <HeartPulse size={14} strokeWidth={1.8} className="svg-anim-heart" />
+          </div>
+          <span>Log Medicine</span>
+        </button>
+
+        <button
+          type="button"
+          className="action-glass-pill"
+          onClick={() => onNavigate("Calendar")}
+        >
+          <div className="chip-icon chip-event">
+            <Calendar size={14} strokeWidth={1.8} />
+          </div>
+          <span>Schedule Event</span>
+        </button>
+
+        <button
+          type="button"
+          className="action-glass-pill"
+          onClick={() => onNavigate("Finance")}
+        >
+          <div className="chip-icon chip-bills">
+            <CreditCard size={14} strokeWidth={1.8} />
+          </div>
+          <span>Add Bill</span>
+        </button>
+      </div>
+
+      {/* Mobile Quick Actions Grid */}
+      <div className="mobile-quick-actions-grid">
+        <button type="button" className="mobile-action-tile" onClick={() => onNavigate("Tasks")}>
+          <div className="mobile-action-tile-icon" style={{ color: "var(--chip-task)" }}>
+            <CheckSquare size={20} strokeWidth={1.9} />
+          </div>
+          <span className="mobile-action-tile-label">Chores</span>
+        </button>
+        <button type="button" className="mobile-action-tile" onClick={() => onNavigate("Groceries")}>
+          <div className="mobile-action-tile-icon" style={{ color: "var(--chip-grocery)" }}>
+            <ShoppingBag size={20} strokeWidth={1.9} />
+          </div>
+          <span className="mobile-action-tile-label">Grocery</span>
+        </button>
+        <button type="button" className="mobile-action-tile" onClick={() => onNavigate("Care")}>
+          <div className="mobile-action-tile-icon" style={{ color: "var(--chip-medicine)" }}>
+            <HeartPulse size={20} strokeWidth={1.9} className="svg-anim-heart" />
+          </div>
+          <span className="mobile-action-tile-label">Care</span>
+        </button>
+        <button type="button" className="mobile-action-tile" onClick={() => onNavigate("Map")}>
+          <div className="mobile-action-tile-icon" style={{ color: "var(--chip-map)" }}>
+            <MapPin size={20} strokeWidth={1.9} className="svg-anim-pin" />
+          </div>
+          <span className="mobile-action-tile-label">India Map</span>
+        </button>
+      </div>
+
+      {/* 4. MIDDLE ROW: Today's Rhythm + Medicine & Care Liquid Ring */}
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "1.1fr 0.9fr",
+          gap: 16,
+        }}
+        className="family-row-grid"
+      >
+        <DayTimeline
+          events={todayEvents}
+          onNavigateCalendar={() => onNavigate("Calendar")}
+        />
+
         <div
           ref={careCardRef}
           className="glass-card"
@@ -490,7 +488,10 @@ export const DashboardView: React.FC<DashboardProps> = ({
             </span>
           </div>
         </div>
+      </div>
 
+      {/* 5. BOTTOM BENTO ROW: Chores & Tasks, Shared Groceries, Household Bills */}
+      <div className="content-panels-grid">
         {/* Panel 1: Chores & Tasks Attention-Now Hub (3D Tilt) */}
         <div
           ref={taskCardRef}
