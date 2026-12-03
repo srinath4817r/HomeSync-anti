@@ -41,7 +41,8 @@ app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
 
 // Static uploads directory
-const uploadDir = process.env.UPLOAD_DIR || "./uploads";
+const isVercel = Boolean(process.env.VERCEL);
+const uploadDir = process.env.UPLOAD_DIR || (isVercel ? "/tmp/uploads" : "./uploads");
 app.use("/uploads", express.static(path.resolve(uploadDir)));
 
 // Health check
@@ -92,10 +93,12 @@ app.use((err: any, _req: express.Request, res: express.Response, _next: express.
   });
 });
 
-// Start server
-app.listen(port, () => {
-  console.log(`[HomeSync API] Server listening on http://localhost:${port}`);
-  startReminderScheduler(30000);
-});
+// Start server when not running as a Vercel serverless function
+if (!process.env.VERCEL) {
+  app.listen(port, () => {
+    console.log(`[HomeSync API] Server listening on http://localhost:${port}`);
+    startReminderScheduler(30000);
+  });
+}
 
 export default app;

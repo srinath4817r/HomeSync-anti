@@ -283,7 +283,7 @@ export const AiModal: React.FC<AiModalProps> = ({
 
         {/* Suggestion Bar when chat has messages */}
         {messages.length > 0 && (
-          <div style={{ display: "flex", gap: 6, overflowX: "auto", padding: "6px 2px", marginBottom: 6 }}>
+          <div className="no-scrollbar" style={{ display: "flex", gap: 6, overflowX: "auto", padding: "6px 2px", marginBottom: 6 }}>
             {SUGGESTIONS.map((s, idx) => (
               <button
                 key={idx}

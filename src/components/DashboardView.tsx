@@ -101,7 +101,7 @@ export const DashboardView: React.FC<DashboardProps> = ({
 
     try {
       setAddingGrocery(true);
-      const res = await api.createGroceryItem(family.id, {
+      const res = await api.addGroceryItem(family.id, {
         name: quickGroceryName.trim(),
         quantity: 1,
         unit: "pcs",
@@ -177,13 +177,13 @@ export const DashboardView: React.FC<DashboardProps> = ({
 
       {/* 3. INTELLIGENT QUICK ACTIONS: Structured, Tactile & Non-Repetitive */}
       <div
-        className="quick-actions-row desktop-quick-actions"
+        className="quick-actions-row desktop-quick-actions no-scrollbar"
         style={{
           padding: "2px 0",
           display: "flex",
           alignItems: "center",
+          flexWrap: "wrap",
           gap: 10,
-          overflowX: "auto",
         }}
       >
         <button

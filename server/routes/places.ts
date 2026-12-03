@@ -9,6 +9,46 @@ import {
 
 const router = Router();
 
+function getMapplsConfig() {
+  const apiKey = process.env.MAPPLS_API_KEY?.trim() || null;
+  const accessToken = process.env.MAPPLS_ACCESS_TOKEN?.trim() || apiKey;
+  return { apiKey, accessToken };
+}
+
+function getMapplsKeyword(category: string): string {
+  const map: Record<string, string> = {
+    grocery: "supermarket;grocery",
+    supermarket: "supermarket;grocery",
+    pharmacy: "pharmacy;medical store",
+    hospital: "hospital;clinic",
+    restaurant: "restaurant;food",
+    cafe: "cafe",
+    barbershop: "salon;barber",
+    salon: "salon;beauty",
+    stationery: "stationery;book",
+    repair: "hardware;repair",
+    bank: "bank;atm",
+    atm: "atm;bank",
+  };
+  const lower = category.toLowerCase();
+  for (const k of Object.keys(map)) {
+    if (lower.includes(k)) return map[k];
+  }
+  return lower || "grocery";
+}
+
+// Map provider configuration (Mappls India Maps + Satellite)
+router.get("/:familyId/places-config", authenticate, requireFamilyMember, (_req: AuthenticatedRequest, res) => {
+  const { apiKey } = getMapplsConfig();
+  res.json({
+    provider: "mappls",
+    mapplsConfigured: Boolean(apiKey),
+    mapplsApiKey: apiKey,
+    defaultCenter: { lat: 28.6139, lng: 77.2090 },
+    region: "IND",
+  });
+});
+
 // Helper to calculate distance in meters (Haversine formula)
 function calculateDistanceMeters(lat1: number, lon1: number, lat2: number, lon2: number): number {
   const R = 6371e3; // Earth radius in metres
@@ -82,6 +122,66 @@ router.get("/:familyId/search", authenticate, requireFamilyMember, async (req: A
   }
 
   try {
+    // 1. Prefer Mappls (MapmyIndia) India Places API when configured
+    const { accessToken } = getMapplsConfig();
+    if (accessToken) {
+      try {
+        const keywords = encodeURIComponent(getMapplsKeyword(cat));
+        const mapplsUrl = `https://atlas.mappls.com/api/places/nearby/json?keywords=${keywords}&refLocation=${lat},${lon}&radius=${rad}&region=IND&sortBy=distance`;
+        const mapplsCtrl = new AbortController();
+        const mapplsTimer = setTimeout(() => mapplsCtrl.abort(), 7000);
+        const mapplsRes = await fetch(mapplsUrl, {
+          headers: {
+            Authorization: `bearer ${accessToken}`,
+          },
+          signal: mapplsCtrl.signal,
+        });
+        clearTimeout(mapplsTimer);
+
+        if (mapplsRes.ok) {
+          const mapplsJson = await mapplsRes.json();
+          const locs = mapplsJson.suggestedLocations || [];
+          if (Array.isArray(locs) && locs.length > 0) {
+            const mapplsPlaces = locs
+              .map((loc: any, idx: number) => {
+                const pLat = typeof loc.latitude === "number" ? loc.latitude : parseFloat(loc.latitude);
+                const pLon = typeof loc.longitude === "number" ? loc.longitude : parseFloat(loc.longitude);
+                if (!pLat || !pLon) return null;
+                return {
+                  id: loc.eLoc || `mappls-${idx}`,
+                  name: loc.placeName || loc.keywords?.[0] || cat,
+                  category: cat,
+                  latitude: pLat,
+                  longitude: pLon,
+                  address: loc.placeAddress || null,
+                  distance_meters: typeof loc.distance === "number" ? loc.distance : calculateDistanceMeters(lat, lon, pLat, pLon),
+                  phone: null,
+                  website: null,
+                  opening_hours: null,
+                  wheelchair: null,
+                };
+              })
+              .filter(Boolean);
+
+            if (mapplsPlaces.length > 0) {
+              const expiresAt = new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString();
+              db.prepare(`
+                INSERT INTO places_cache (query_hash, latitude, longitude, radius_meters, category, response_json, expires_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(query_hash) DO UPDATE SET
+                  response_json = excluded.response_json,
+                  expires_at = excluded.expires_at
+              `).run(queryHash, lat, lon, rad, cat, JSON.stringify(mapplsPlaces), expiresAt);
+
+              return res.json({ places: mapplsPlaces, source: "mappls" });
+            }
+          }
+        }
+      } catch (mapplsErr: any) {
+        console.warn("Mappls nearby fallback to OSM:", mapplsErr.message);
+      }
+    }
+
     const { key, val } = getOsmTag(cat);
     // Overpass API query for real places
     const overpassQuery = `

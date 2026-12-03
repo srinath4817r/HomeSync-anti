@@ -9,7 +9,8 @@ dotenv.config();
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const dbPath = process.env.DB_FILE_PATH || "./data/homesync.db";
+const isVercel = Boolean(process.env.VERCEL);
+const dbPath = process.env.DB_FILE_PATH || (isVercel ? "/tmp/homesync.db" : "./data/homesync.db");
 const dbDir = path.dirname(dbPath);
 
 if (!fs.existsSync(dbDir)) {
