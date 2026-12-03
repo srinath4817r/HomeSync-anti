@@ -82,7 +82,8 @@ export const LivingHomeStage: React.FC<LivingHomeProps> = ({
   const [selectedMember, setSelectedMember] = useState<FamilyMember | null>(null);
   const [hoveredMember, setHoveredMember] = useState<FamilyMember | null>(null);
   const [is3DMode, setIs3DMode] = useState(true);
-  const [nearbyCategory, setNearbyCategory] = useState("grocery");
+  const [isZoomedOutCluster, setIsZoomedOutCluster] = useState(false);
+  const [nearbyCategory, setNearbyCategory] = useState<string | null>(null);
   const [nearbyPlaces, setNearbyPlaces] = useState<NearbyPlace[]>([]);
   const [liveGps, setLiveGps] = useState<{ lat: number; lng: number; accuracy: number } | null>(null);
   const [gpsStatus, setGpsStatus] = useState<string>("Acquiring GPS...");
@@ -194,7 +195,14 @@ export const LivingHomeStage: React.FC<LivingHomeProps> = ({
 
     mapRef.current = map;
 
+    const handleZoomSync = () => {
+      const z = map.getZoom();
+      setIsZoomedOutCluster(z < 13.8);
+    };
+    map.on("zoom", handleZoomSync);
+
     return () => {
+      map.off("zoom", handleZoomSync);
       poiMarkersRef.current.forEach((m) => m.remove());
       memberPillMarkersRef.current.forEach((m) => m.remove());
       gpsBeaconRef.current?.remove();
@@ -203,8 +211,13 @@ export const LivingHomeStage: React.FC<LivingHomeProps> = ({
     };
   }, []);
 
-  // Fetch nearby areas, roads & shops for the current map center
+  // Fetch nearby areas, roads & shops ONLY when a category button is actively selected
   useEffect(() => {
+    if (!nearbyCategory) {
+      setNearbyPlaces([]);
+      return;
+    }
+
     let active = true;
     const searchLat = liveGps?.lat ?? homeLat;
     const searchLng = liveGps?.lng ?? homeLng;
@@ -339,12 +352,30 @@ export const LivingHomeStage: React.FC<LivingHomeProps> = ({
     memberPillMarkersRef.current.forEach((m) => m.remove());
     memberPillMarkersRef.current = [];
 
+    if (isZoomedOutCluster) {
+      const el = document.createElement("button");
+      el.type = "button";
+      el.style.cssText =
+        "display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:9999px;background:rgba(15,23,42,0.84);backdrop-filter:blur(12px);color:#fff;font-size:11px;font-weight:700;border:1px solid rgba(255,255,255,0.45);box-shadow:0 4px 14px rgba(0,0,0,0.35);cursor:pointer;white-space:nowrap;";
+      el.innerHTML = `<span style="width:7px;height:7px;border-radius:50%;background:${myLocationEnabled ? "#10B981" : "#94A3B8"};display:inline-block;"></span><span>${family.name}</span><span style="opacity:0.75;font-size:10px;">${displayMembers.length} grouped • Zoom in</span>`;
+      el.addEventListener("click", (e) => {
+        e.stopPropagation();
+        map.flyTo({ center: [homeLng, homeLat], zoom: 16.0, pitch: is3DRef.current ? 58 : 0, duration: 900 });
+      });
+
+      const clusterMarker = new maplibregl.Marker({ element: el, anchor: "top", offset: [0, 8] })
+        .setLngLat([homeLng, homeLat])
+        .addTo(map);
+      memberPillMarkersRef.current.push(clusterMarker);
+      return;
+    }
+
     displayMembers.forEach((m, idx) => {
       const geo = getMemberGeoAndStatus(m, idx);
       const el = document.createElement("button");
       el.type = "button";
       el.style.cssText =
-        "display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:9999px;background:rgba(255,255,255,0.86);backdrop-filter:blur(12px);color:#0f172a;font-size:11px;font-weight:700;border:1px solid rgba(255,255,255,0.95);box-shadow:0 4px 12px rgba(0,0,0,0.28);cursor:pointer;white-space:nowrap;";
+        "display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:9999px;background:rgba(255,255,255,0.88);backdrop-filter:blur(12px);color:#0f172a;font-size:11px;font-weight:700;border:1px solid rgba(255,255,255,0.95);box-shadow:0 4px 12px rgba(0,0,0,0.28);cursor:pointer;white-space:nowrap;";
       const dotColor = geo.isLocationOn ? "#10B981" : "#94A3B8";
       const statusText = geo.isLocationOn ? "Live" : "Off";
       el.innerHTML = `<span style="width:7px;height:7px;border-radius:50%;background:${dotColor};display:inline-block;"></span><span>${m.name.split(" ")[0]}</span><span style="opacity:0.65;font-size:10px;">${statusText}</span>`;
@@ -362,7 +393,7 @@ export const LivingHomeStage: React.FC<LivingHomeProps> = ({
         .addTo(map);
       memberPillMarkersRef.current.push(marker);
     });
-  }, [displayMembers, memberLocations, myLocationEnabled, liveGps, homeLat, homeLng, is3DMode]);
+  }, [displayMembers, memberLocations, myLocationEnabled, liveGps, homeLat, homeLng, is3DMode, isZoomedOutCluster, family.name]);
 
   // Geo-Projected Three.js 3D Architectural House + Realistic 3D Family Characters glued to [lng, lat]
   const hoveredIdRef = useRef<number | null>(null);
@@ -479,54 +510,87 @@ export const LivingHomeStage: React.FC<LivingHomeProps> = ({
       const w = container.clientWidth || 760;
       const h = container.clientHeight || 410;
 
-      const zoomFactor = map ? Math.max(0.7, Math.min(1.5, Math.pow(1.18, map.getZoom() - 16))) : 1;
-      const tiltX = is3DRef.current ? 0.16 : 0.04;
+      const zoom = map ? map.getZoom() : 16;
+      // Zoom-aware scaling: scales cleanly smaller when zoomed out so characters never balloon over states
+      const zoomFactor = zoom >= 15.0
+        ? Math.min(1.42, Math.pow(1.16, zoom - 16))
+        : Math.max(0.38, Math.pow(1.24, zoom - 16));
+      const baseHeightScale = 122 * zoomFactor;
+      const tiltX = is3DRef.current ? 0.14 : 0.04;
       const bearingRad = map ? (-map.getBearing() * Math.PI) / 180 : 0;
 
       // Project 3D Home House onto exact home [lng, lat]
       if (map) {
         const homePt = homeCoordsRef.current;
         const hp = map.project([homePt.lng, homePt.lat]);
-        homeGroup.position.set(hp.x - w / 2, h / 2 - hp.y, -20);
-        homeGroup.scale.setScalar(Math.max(82, 96 * zoomFactor));
+        homeGroup.position.set(hp.x - w / 2, h / 2 - hp.y, -28);
+        homeGroup.scale.setScalar(Math.max(36, 92 * zoomFactor));
         homeGroup.rotation.x = tiltX;
         homeGroup.rotation.y = bearingRad * 0.4;
         homeGroup.visible = hp.x > -160 && hp.x < w + 160 && hp.y > -160 && hp.y < h + 160;
       }
 
-      // Project each 3D Character onto their exact live [lng, lat]
-      avatarNodes.forEach((node) => {
-        if (map) {
-          const coords = geoLookupRef.current.get(node.member.user_id) || homeCoordsRef.current;
-          const pt = map.project([coords.lng, coords.lat]);
-          const isHovered = hoveredIdRef.current === node.member.user_id;
-          const isSelected = selectedIdRef.current === node.member.user_id;
-          const liftPx = isSelected ? 10 : isHovered ? 6 : 0;
-          const bobPx = Math.sin(time * 1.8 + node.phase) * 1.8;
+      // Compute raw screen positions and bunch nearby members side-by-side cleanly (prevents zoomed-out monster stacking)
+      const projected = avatarNodes.map((node, i) => {
+        if (!map) {
+          return { node, rawX: w / 2 + (i - 1.5) * 44, rawY: h / 2 };
+        }
+        const coords = geoLookupRef.current.get(node.member.user_id) || homeCoordsRef.current;
+        const pt = map.project([coords.lng, coords.lat]);
+        return { node, rawX: pt.x, rawY: pt.y };
+      });
 
-          node.group.position.set(pt.x - w / 2, h / 2 - pt.y + liftPx + bobPx, 20 + pt.y * 0.05);
-          const baseScale = Math.max(96, 118 * zoomFactor) * (isHovered || isSelected ? 1.1 : 1);
-          node.group.scale.setScalar(baseScale * node.presetScale);
-          node.group.rotation.x = tiltX;
-          node.group.visible = pt.x > -160 && pt.x < w + 160 && pt.y > -160 && pt.y < h + 160;
+      const clusterThresholdPx = 54;
+      const assigned = new Array<boolean>(projected.length).fill(false);
+      const bunchedCoords = new Map<number, { px: number; py: number; zBias: number }>();
+
+      for (let i = 0; i < projected.length; i++) {
+        if (assigned[i]) continue;
+        const groupIndices: number[] = [i];
+        assigned[i] = true;
+
+        for (let j = i + 1; j < projected.length; j++) {
+          if (assigned[j]) continue;
+          const dx = projected[j].rawX - projected[i].rawX;
+          const dy = projected[j].rawY - projected[i].rawY;
+          if (Math.hypot(dx, dy) < clusterThresholdPx) {
+            groupIndices.push(j);
+            assigned[j] = true;
+          }
         }
 
-        const idleYaw = Math.sin(time * 0.8 + node.phase) * 0.08;
-        const targetRotY = mouseRef.current.x * 0.24 + idleYaw;
-        node.group.rotation.y += (targetRotY - node.group.rotation.y) * 0.1;
+        const k = groupIndices.length;
+        const avgX = groupIndices.reduce((sum, idx) => sum + projected[idx].rawX, 0) / k;
+        const avgY = groupIndices.reduce((sum, idx) => sum + projected[idx].rawY, 0) / k;
+        const spreadPx = Math.max(22, Math.min(48, baseHeightScale * 0.42));
 
-        node.headGroup.rotation.x += (-mouseRef.current.y * 0.08 - node.headGroup.rotation.x) * 0.1;
-        node.headGroup.rotation.y += (targetRotY * 0.35 - node.headGroup.rotation.y) * 0.1;
+        groupIndices.forEach((memberIdx, slot) => {
+          const offsetFromCenter = slot - (k - 1) / 2;
+          bunchedCoords.set(projected[memberIdx].node.member.user_id, {
+            px: k > 1 ? avgX + offsetFromCenter * spreadPx : projected[memberIdx].rawX,
+            py: k > 1 ? avgY - Math.abs(offsetFromCenter) * 4 : projected[memberIdx].rawY,
+            zBias: k > 1 ? 18 - Math.abs(offsetFromCenter) * 4 : 20,
+          });
+        });
+      }
 
-        const blinkCycle = (time + node.phase * 0.7) % 3.6;
-        const blinkScaleY = blinkCycle > 3.45 ? 0.12 : 1;
-        node.eyesGroup.scale.y += (blinkScaleY - node.eyesGroup.scale.y) * 0.35;
-
+      // Render each 3D Character neatly bunched or at their individual coordinate
+      avatarNodes.forEach((node) => {
+        const b = bunchedCoords.get(node.member.user_id) || { px: w / 2, py: h / 2, zBias: 20 };
         const isHovered = hoveredIdRef.current === node.member.user_id;
         const isSelected = selectedIdRef.current === node.member.user_id;
-        const targetArmZ =
-          isHovered || isSelected ? 0.56 + Math.sin(time * 8) * 0.22 : Math.sin(time * 1.4 + node.phase) * 0.05;
-        node.rightArmPivot.rotation.z += (targetArmZ - node.rightArmPivot.rotation.z) * 0.15;
+        const liftPx = isSelected ? 10 : isHovered ? 6 : 0;
+        const bobPx = Math.sin(time * 1.8 + node.phase) * 1.6;
+
+        node.group.position.set(b.px - w / 2, h / 2 - b.py + liftPx + bobPx, b.zBias + b.py * 0.04);
+        const targetScale = baseHeightScale * node.presetScale * (isHovered || isSelected ? 1.09 : 1);
+        node.group.scale.setScalar(targetScale);
+        node.group.rotation.x = tiltX;
+        node.group.visible = b.px > -160 && b.px < w + 160 && b.py > -160 && b.py < h + 160;
+
+        const idleYaw = Math.sin(time * 0.8 + node.phase) * 0.04;
+        const targetRotY = mouseRef.current.x * 0.14 + idleYaw;
+        node.group.rotation.y += (targetRotY - node.group.rotation.y) * 0.1;
       });
 
       renderer.render(scene, camera);
@@ -681,33 +745,38 @@ export const LivingHomeStage: React.FC<LivingHomeProps> = ({
           </span>
           <span style={{ opacity: 0.35 }}>•</span>
           <span style={{ fontSize: "0.72rem", color: "var(--text-muted)" }}>
-            {activeCount} synced • {nearbyPlaces.length} nearby
+            {activeCount} synced{nearbyCategory && nearbyPlaces.length > 0 ? ` • ${nearbyPlaces.length} nearby` : ""}
           </span>
         </div>
 
         <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 6, pointerEvents: "auto" }}>
-          {/* Inline Nearby Area Filter */}
+          {/* Toggleable Nearby Filter (OFF by default; click again to deselect) */}
           {[
             { id: "grocery", label: "Groceries" },
             { id: "pharmacy", label: "Pharmacy" },
             { id: "hospital", label: "Hospital" },
-          ].map((cat) => (
-            <button
-              key={cat.id}
-              type="button"
-              className="action-glass-pill"
-              style={{
-                fontSize: "0.72rem",
-                padding: "5px 10px",
-                background: nearbyCategory === cat.id ? "var(--accent-gradient)" : undefined,
-                color: nearbyCategory === cat.id ? "#fff" : undefined,
-                borderColor: nearbyCategory === cat.id ? "transparent" : undefined,
-              }}
-              onClick={() => setNearbyCategory(cat.id)}
-            >
-              <span>{cat.label}</span>
-            </button>
-          ))}
+          ].map((cat) => {
+            const active = nearbyCategory === cat.id;
+            return (
+              <button
+                key={cat.id}
+                type="button"
+                className="action-glass-pill"
+                aria-pressed={active}
+                style={{
+                  fontSize: "0.72rem",
+                  padding: "5px 10px",
+                  background: active ? "var(--accent-gradient)" : undefined,
+                  color: active ? "#fff" : undefined,
+                  borderColor: active ? "transparent" : undefined,
+                }}
+                onClick={() => setNearbyCategory((prev) => (prev === cat.id ? null : cat.id))}
+                title={active ? `Click to hide nearby ${cat.label}` : `Show nearby ${cat.label}`}
+              >
+                <span>{cat.label}</span>
+              </button>
+            );
+          })}
 
           <button
             type="button"
@@ -826,19 +895,23 @@ export const LivingHomeStage: React.FC<LivingHomeProps> = ({
               <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
                 <div
                   style={{
-                    width: 34,
-                    height: 34,
+                    width: 40,
+                    height: 40,
                     borderRadius: "50%",
-                    background: "var(--accent-gradient)",
-                    color: "#fff",
+                    background: "var(--surface-subtle)",
+                    border: "1px solid var(--border-strong)",
+                    overflow: "hidden",
                     display: "flex",
-                    alignItems: "center",
+                    alignItems: "flex-start",
                     justifyContent: "center",
-                    fontWeight: 800,
-                    fontSize: "0.9rem",
+                    flexShrink: 0,
                   }}
                 >
-                  {selectedMember.name.charAt(0).toUpperCase()}
+                  <img
+                    src={modelPreset.imageUrl}
+                    alt={modelPreset.label}
+                    style={{ width: 38, height: 54, objectFit: "cover", objectPosition: "top center" }}
+                  />
                 </div>
                 <div>
                   <div style={{ fontWeight: 800, fontSize: "0.9rem", color: "var(--text)" }}>

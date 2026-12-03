@@ -1,5 +1,4 @@
 import * as THREE from "three";
-import { FamilyMember } from "../types";
 
 export type CharacterModelId =
   | "adult_male_classic"
@@ -14,179 +13,139 @@ export type CharacterModelId =
 export interface CharacterModelPreset {
   id: CharacterModelId;
   label: string;
+  title: string;
   ageGroup: string;
   gender: "Male" | "Female";
+  imageUrl: string;
+  scale: number;
   shirt: number;
   pants: number;
   hair: number;
   skin: number;
   shoes: number;
   eyeColor: number;
-  scale: number;
-  headScale: number;
-  shoulderWidth: number;
-  waistWidth: number;
-  beard?: boolean;
-  mustache?: boolean;
-  longHair?: boolean;
-  ponytail?: boolean;
-  pigtails?: boolean;
-  spikyHair?: boolean;
-  bunHair?: boolean;
-  glasses?: boolean;
-  cardigan?: number;
-  jacket?: number;
-  skirt?: boolean;
-  lashAccent?: boolean;
 }
 
 export const CHARACTER_MODELS: CharacterModelPreset[] = [
   {
     id: "adult_male_classic",
-    label: "Father / Adult Male (35y)",
-    ageGroup: "30–45 yrs",
+    label: "Father (Age 35–45) — The Protector",
+    title: "The Protector",
+    ageGroup: "35–45 yrs",
     gender: "Male",
-    shirt: 0x7cb0db,
-    pants: 0x5c4a3f,
-    hair: 0x3b2a22,
-    skin: 0xf4c5a6,
-    shoes: 0x3d2e26,
-    eyeColor: 0x161d29,
-    scale: 1.07,
-    headScale: 0.96,
-    shoulderWidth: 1.12,
-    waistWidth: 0.96,
-    beard: true,
+    imageUrl: "/characters/father.png",
+    scale: 1.04,
+    shirt: 0x1e2024,
+    pants: 0xcbb595,
+    hair: 0x18181b,
+    skin: 0xe6ad8a,
+    shoes: 0xf8fafc,
+    eyeColor: 0x1e1b18,
   },
   {
     id: "adult_female_classic",
-    label: "Mother / Adult Female (33y)",
-    ageGroup: "28–42 yrs",
+    label: "Mother (Age 35–40) — The Nurturer",
+    title: "The Nurturer",
+    ageGroup: "35–40 yrs",
     gender: "Female",
-    shirt: 0xe68868,
-    pants: 0x627c9e,
-    hair: 0x3a241c,
-    skin: 0xf7ceb4,
-    shoes: 0x4b3f46,
-    eyeColor: 0x161d29,
-    scale: 0.97,
-    headScale: 0.98,
-    shoulderWidth: 0.92,
-    waistWidth: 0.86,
-    longHair: true,
-    lashAccent: true,
-  },
-  {
-    id: "young_man",
-    label: "Brother / Young Man (22y)",
-    ageGroup: "18–26 yrs",
-    gender: "Male",
-    shirt: 0xe2e8f0,
-    jacket: 0x4d7c6f,
-    pants: 0x334155,
-    hair: 0x261c17,
-    skin: 0xebba96,
-    shoes: 0x334155,
-    eyeColor: 0x161d29,
-    scale: 1.04,
-    headScale: 0.96,
-    shoulderWidth: 1.08,
-    waistWidth: 0.92,
-    spikyHair: true,
-  },
-  {
-    id: "young_woman",
-    label: "Sister / Young Woman (21y)",
-    ageGroup: "18–26 yrs",
-    gender: "Female",
-    shirt: 0xa78bfa,
-    cardigan: 0x8b5cf6,
-    pants: 0x3f4c64,
-    hair: 0x4a2c22,
-    skin: 0xf5c8ad,
-    shoes: 0x4b3f46,
-    eyeColor: 0x161d29,
-    scale: 0.95,
-    headScale: 0.98,
-    shoulderWidth: 0.9,
-    waistWidth: 0.84,
-    ponytail: true,
-    lashAccent: true,
+    imageUrl: "/characters/mother.png",
+    scale: 0.96,
+    shirt: 0xf5ebd6,
+    pants: 0xf5ebd6,
+    hair: 0x231712,
+    skin: 0xebb695,
+    shoes: 0x9a6b4c,
+    eyeColor: 0x261c17,
   },
   {
     id: "child_boy",
-    label: "Son / Young Boy (9y)",
-    ageGroup: "7–12 yrs",
+    label: "Son (Age 13–18) — The Explorer",
+    title: "The Explorer",
+    ageGroup: "13–18 yrs",
     gender: "Male",
-    shirt: 0x5cb892,
-    pants: 0x475569,
-    hair: 0x2f2018,
-    skin: 0xf5caa8,
-    shoes: 0x334155,
-    eyeColor: 0x161d29,
-    scale: 0.74,
-    headScale: 1.1,
-    shoulderWidth: 0.95,
-    waistWidth: 0.94,
-    spikyHair: true,
+    imageUrl: "/characters/son.png",
+    scale: 0.88,
+    shirt: 0x1c1e22,
+    pants: 0x18181b,
+    hair: 0x17171a,
+    skin: 0xebb592,
+    shoes: 0x18181b,
+    eyeColor: 0x1f1916,
   },
   {
     id: "child_girl",
-    label: "Daughter / Young Girl (8y)",
-    ageGroup: "6–11 yrs",
+    label: "Daughter (Age 6–12) — The Dreamer",
+    title: "The Dreamer",
+    ageGroup: "6–12 yrs",
     gender: "Female",
-    shirt: 0xf2cd5c,
-    pants: 0x45698c,
-    hair: 0x36231a,
-    skin: 0xf8d3b8,
-    shoes: 0xd9845b,
-    eyeColor: 0x161d29,
-    scale: 0.72,
-    headScale: 1.12,
-    shoulderWidth: 0.9,
-    waistWidth: 0.88,
-    pigtails: true,
-    skirt: true,
-    lashAccent: true,
+    imageUrl: "/characters/daughter.png",
+    scale: 0.78,
+    shirt: 0xf48fb1,
+    pants: 0xf48fb1,
+    hair: 0x221612,
+    skin: 0xf0be9c,
+    shoes: 0xf9a8d4,
+    eyeColor: 0x261c17,
   },
   {
     id: "senior_male",
-    label: "Grandfather / Senior Male (69y)",
-    ageGroup: "60–78 yrs",
+    label: "Grandfather (Age 65+) — The Wise Guide",
+    title: "The Wise Guide",
+    ageGroup: "65+ yrs",
     gender: "Male",
-    shirt: 0xe6ecf2,
-    cardigan: 0x64748b,
-    pants: 0x475569,
-    hair: 0xd4dce6,
-    skin: 0xf0c1a3,
-    shoes: 0x334155,
-    eyeColor: 0x161d29,
-    scale: 1.02,
-    headScale: 0.97,
-    shoulderWidth: 1.05,
-    waistWidth: 0.98,
-    mustache: true,
-    glasses: true,
+    imageUrl: "/characters/grandfather.png",
+    scale: 1.08,
+    shirt: 0xf4e8d1,
+    pants: 0xf8f6f0,
+    hair: 0xe2e8f0,
+    skin: 0xe3ac89,
+    shoes: 0x7c533c,
+    eyeColor: 0x2b221e,
   },
   {
     id: "senior_female",
-    label: "Grandmother / Senior Female (66y)",
-    ageGroup: "60–75 yrs",
+    label: "Grandmother (Age 60+) — The Caregiver",
+    title: "The Caregiver",
+    ageGroup: "60+ yrs",
     gender: "Female",
-    shirt: 0xf5efe8,
-    cardigan: 0xd9805b,
-    pants: 0x5b4e48,
-    hair: 0xd9e0e8,
-    skin: 0xf3c6aa,
-    shoes: 0x453b37,
-    eyeColor: 0x161d29,
+    imageUrl: "/characters/grandmother.png",
+    scale: 0.96,
+    shirt: 0x5b21b6,
+    pants: 0x5b21b6,
+    hair: 0xdbe2ea,
+    skin: 0xe7b291,
+    shoes: 0x5b4e48,
+    eyeColor: 0x2b221e,
+  },
+  {
+    id: "young_man",
+    label: "Uncle (Age 25–35) — The Support",
+    title: "The Support",
+    ageGroup: "25–35 yrs",
+    gender: "Male",
+    imageUrl: "/characters/uncle.png",
+    scale: 1.04,
+    shirt: 0x4d5d43,
+    pants: 0x3b5b84,
+    hair: 0x1c1917,
+    skin: 0xe6ad8a,
+    shoes: 0xf8fafc,
+    eyeColor: 0x1e1b18,
+  },
+  {
+    id: "young_woman",
+    label: "Aunt (Age 25–35) — The Helper",
+    title: "The Helper",
+    ageGroup: "25–35 yrs",
+    gender: "Female",
+    imageUrl: "/characters/aunt.png",
     scale: 0.95,
-    headScale: 0.99,
-    shoulderWidth: 0.94,
-    waistWidth: 0.9,
-    bunHair: true,
-    glasses: true,
-    lashAccent: true,
+    shirt: 0x155e63,
+    pants: 0x155e63,
+    hair: 0x231712,
+    skin: 0xebb695,
+    shoes: 0x5b4e48,
+    eyeColor: 0x261c17,
   },
 ];
 
@@ -210,20 +169,47 @@ export function getStoredMemberModel(
 
   const r = (role || "").toLowerCase();
   if (r.includes("child") || r.includes("kid")) {
-    return index % 2 === 1 ? CHARACTER_MODELS[4] : CHARACTER_MODELS[5];
+    return index % 2 === 1 ? CHARACTER_MODELS[2] : CHARACTER_MODELS[3];
   }
   if (r.includes("senior") || r.includes("elder") || r.includes("grand")) {
-    return index % 2 === 0 ? CHARACTER_MODELS[7] : CHARACTER_MODELS[6];
+    return index % 2 === 0 ? CHARACTER_MODELS[5] : CHARACTER_MODELS[4];
   }
   if (r.includes("spouse") || r.includes("mother") || r.includes("mom") || r.includes("wife")) {
     return CHARACTER_MODELS[1];
   }
-  if (r.includes("caregiver")) return CHARACTER_MODELS[3];
+  if (r.includes("caregiver") || r.includes("aunt")) return CHARACTER_MODELS[7];
+  if (r.includes("uncle")) return CHARACTER_MODELS[6];
   return CHARACTER_MODELS[index % CHARACTER_MODELS.length];
 }
 
 export function setStoredMemberModel(familyId: number, userId: number, modelId: CharacterModelId) {
   localStorage.setItem(`homesync_char_model_${familyId}_${userId}`, modelId);
+}
+
+const textureLoader = new THREE.TextureLoader();
+const textureCache = new Map<string, THREE.Texture>();
+
+function getCharacterTexture(url: string, onSize?: (aspect: number) => void): THREE.Texture {
+  const existing = textureCache.get(url);
+  if (existing) {
+    const img = existing.image as HTMLImageElement | undefined;
+    if (img && img.width && img.height && onSize) {
+      onSize(img.width / img.height);
+    }
+    return existing;
+  }
+
+  const tex = textureLoader.load(url, (loaded) => {
+    const img = loaded.image as HTMLImageElement | undefined;
+    if (img && img.width && img.height && onSize) {
+      onSize(img.width / img.height);
+    }
+  });
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.minFilter = THREE.LinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  textureCache.set(url, tex);
+  return tex;
 }
 
 export function buildRealisticCharacter(
@@ -237,267 +223,71 @@ export function buildRealisticCharacter(
 } {
   const group = new THREE.Group();
 
-  const skinMat = new THREE.MeshStandardMaterial({ color: cfg.skin, roughness: 0.48, metalness: 0.02 });
-  const shirtMat = new THREE.MeshStandardMaterial({ color: cfg.shirt, roughness: 0.58, metalness: 0.03 });
-  const pantsMat = new THREE.MeshStandardMaterial({ color: cfg.pants, roughness: 0.68, metalness: 0.02 });
-  const hairMat = new THREE.MeshStandardMaterial({ color: cfg.hair, roughness: 0.48, metalness: 0.04 });
-  const shoeMat = new THREE.MeshStandardMaterial({ color: cfg.shoes, roughness: 0.55 });
-
-  // Soft contact shadow + status ring directly on the map surface
+  // Soft studio contact shadow directly on the map surface
   const shadowDisc = new THREE.Mesh(
-    new THREE.CircleGeometry(0.24, 28),
-    new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.28 })
+    new THREE.CircleGeometry(0.28, 32),
+    new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.34 })
   );
   shadowDisc.rotation.x = -Math.PI / 2;
   shadowDisc.position.y = 0.004;
   group.add(shadowDisc);
 
+  // Subtle metallic gold studio pedestal trim
+  const pedestalRing = new THREE.Mesh(
+    new THREE.RingGeometry(0.22, 0.27, 36),
+    new THREE.MeshStandardMaterial({
+      color: 0xd4a853,
+      metalness: 0.55,
+      roughness: 0.35,
+      side: THREE.DoubleSide,
+    })
+  );
+  pedestalRing.rotation.x = -Math.PI / 2;
+  pedestalRing.position.y = 0.009;
+  group.add(pedestalRing);
+
+  // Live GPS Status Halo Ring (Green = Active Live GPS, Slate = Location Off)
   const locRing = new THREE.Mesh(
-    new THREE.RingGeometry(0.24, 0.3, 32),
+    new THREE.RingGeometry(0.28, 0.33, 36),
     new THREE.MeshBasicMaterial({
       color: locationActive ? 0x10b981 : 0x94a3b8,
       transparent: true,
-      opacity: locationActive ? 0.9 : 0.5,
+      opacity: locationActive ? 0.94 : 0.45,
+      side: THREE.DoubleSide,
     })
   );
   locRing.rotation.x = -Math.PI / 2;
-  locRing.position.y = 0.008;
+  locRing.position.y = 0.007;
   group.add(locRing);
 
-  // Legs & Rounded Shoes
-  [-0.08, 0.08].forEach((xOffset) => {
-    const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.054, 0.29, 8, 16), pantsMat);
-    leg.position.set(xOffset, 0.23, 0);
-    leg.castShadow = true;
-    group.add(leg);
-
-    const shoe = new THREE.Mesh(new THREE.SphereGeometry(0.066, 16, 12), shoeMat);
-    shoe.scale.set(0.95, 0.58, 1.35);
-    shoe.position.set(xOffset, 0.04, 0.025);
-    group.add(shoe);
+  // Crisp Pixar 3D Character Standee Mesh (exact artwork from user sheet)
+  const standHeight = 1.24;
+  const geom = new THREE.PlaneGeometry(1, 1);
+  const mat = new THREE.MeshBasicMaterial({
+    transparent: true,
+    alphaTest: 0.08,
+    side: THREE.DoubleSide,
+    depthWrite: true,
   });
 
-  if (cfg.skirt) {
-    const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.21, 0.2, 20), pantsMat);
-    skirt.position.set(0, 0.38, 0);
-    group.add(skirt);
-  }
+  const charMesh = new THREE.Mesh(geom, mat);
+  charMesh.scale.set(standHeight * 0.46, standHeight, 1);
+  charMesh.position.set(0, standHeight / 2 + 0.02, 0.01);
 
-  // Smooth Rounded Torso
-  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.15, 0.25, 10, 20), shirtMat);
-  torso.scale.set(cfg.shoulderWidth, 1, 0.84);
-  torso.position.set(0, 0.6, 0);
-  torso.castShadow = true;
-  group.add(torso);
+  const tex = getCharacterTexture(cfg.imageUrl, (aspect) => {
+    charMesh.scale.set(standHeight * aspect, standHeight, 1);
+  });
+  mat.map = tex;
+  mat.needsUpdate = true;
 
-  const outerColor = cfg.cardigan || cfg.jacket;
-  if (outerColor) {
-    const outerMat = new THREE.MeshStandardMaterial({ color: outerColor, roughness: 0.65 });
-    [-0.088, 0.088].forEach((side) => {
-      const panel = new THREE.Mesh(new THREE.CapsuleGeometry(0.08, 0.26, 8, 16), outerMat);
-      panel.position.set(side, 0.59, 0.012);
-      panel.scale.set(1, 1, 0.92);
-      group.add(panel);
-    });
-  }
-
-  // Arms & Hands
-  const armMat = outerColor ? new THREE.MeshStandardMaterial({ color: outerColor, roughness: 0.65 }) : shirtMat;
-  const armX = 0.2 * cfg.shoulderWidth;
-
-  const leftArm = new THREE.Mesh(new THREE.CapsuleGeometry(0.044, 0.23, 8, 14), armMat);
-  leftArm.position.set(-armX, 0.57, 0);
-  leftArm.rotation.z = 0.14;
-  group.add(leftArm);
-
-  const leftHand = new THREE.Mesh(new THREE.SphereGeometry(0.046, 14, 14), skinMat);
-  leftHand.position.set(-(armX + 0.025), 0.41, 0.015);
-  group.add(leftHand);
-
-  const rightArmPivot = new THREE.Group();
-  rightArmPivot.position.set(armX - 0.01, 0.69, 0);
-  const rightArm = new THREE.Mesh(new THREE.CapsuleGeometry(0.044, 0.23, 8, 14), armMat);
-  rightArm.position.set(0.015, -0.12, 0);
-  rightArm.rotation.z = -0.14;
-  rightArmPivot.add(rightArm);
-
-  const rightHand = new THREE.Mesh(new THREE.SphereGeometry(0.046, 14, 14), skinMat);
-  rightHand.position.set(0.036, -0.28, 0.015);
-  rightArmPivot.add(rightHand);
-  group.add(rightArmPivot);
-
-  // Neck
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.054, 0.064, 0.09, 14), skinMat);
-  neck.position.set(0, 0.81, 0);
-  group.add(neck);
-
-  // Smooth Pixar / Clay Head
   const headGroup = new THREE.Group();
-  headGroup.position.set(0, 1.0, 0);
-  headGroup.scale.setScalar(cfg.headScale);
-
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.215, 32, 32), skinMat);
-  head.scale.set(1, 1.03, 0.98);
-  head.castShadow = true;
-  headGroup.add(head);
-
-  // Ears
-  [-0.21, 0.21].forEach((ex) => {
-    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.04, 12, 12), skinMat);
-    ear.position.set(ex, -0.005, -0.01);
-    ear.scale.set(0.65, 1, 0.7);
-    headGroup.add(ear);
-  });
-
-  // Warm Button Nose
-  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.024, 14, 14), skinMat);
-  nose.position.set(0, -0.016, 0.222);
-  headGroup.add(nose);
-
-  // Rosy Cheeks
-  const cheekMat = new THREE.MeshBasicMaterial({ color: 0xf28b7d, transparent: true, opacity: 0.36 });
-  [-0.105, 0.105].forEach((cx) => {
-    const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.034, 12, 12), cheekMat);
-    cheek.scale.set(1, 0.6, 0.35);
-    cheek.position.set(cx, -0.038, 0.184);
-    headGroup.add(cheek);
-  });
-
-  // Bright Expressive Eyes (Crisp Sclera + Large Glossy Dark Pupil + Catchlight + Brow)
-  const eyesGroup = new THREE.Group();
-  const scleraMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-  const pupilMat = new THREE.MeshStandardMaterial({ color: 0x161d29, roughness: 0.12 });
-  const glintMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-
-  [-0.072, 0.072].forEach((ex, i) => {
-    const sclera = new THREE.Mesh(new THREE.SphereGeometry(0.035, 16, 16), scleraMat);
-    sclera.scale.set(1, 1.12, 0.35);
-    sclera.position.set(ex, 0.028, 0.206);
-    eyesGroup.add(sclera);
-
-    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.023, 14, 14), pupilMat);
-    pupil.scale.set(1, 1.1, 0.45);
-    pupil.position.set(ex, 0.028, 0.216);
-    eyesGroup.add(pupil);
-
-    const glint = new THREE.Mesh(new THREE.SphereGeometry(0.008, 8, 8), glintMat);
-    glint.position.set(ex + 0.009, 0.038, 0.226);
-    eyesGroup.add(glint);
-
-    const brow = new THREE.Mesh(
-      new THREE.CapsuleGeometry(cfg.lashAccent ? 0.007 : 0.011, 0.042, 4, 8),
-      hairMat
-    );
-    brow.rotation.z = Math.PI / 2 + (cfg.lashAccent ? (i === 0 ? 0.1 : -0.1) : 0);
-    brow.position.set(ex, 0.084, 0.205);
-    eyesGroup.add(brow);
-  });
-  headGroup.add(eyesGroup);
-
-  // Smile
-  const smile = new THREE.Mesh(
-    new THREE.TorusGeometry(0.042, 0.0085, 10, 22, Math.PI * 0.72),
-    new THREE.MeshBasicMaterial({ color: 0xa1463e })
-  );
-  smile.position.set(0, -0.046, 0.208);
-  smile.rotation.z = Math.PI * 1.14;
-  headGroup.add(smile);
-
-  // Hair & Age/Gender Specifics
-  const topHair = new THREE.Mesh(
-    new THREE.SphereGeometry(0.224, 28, 22, 0, Math.PI * 2, 0, Math.PI * 0.49),
-    hairMat
-  );
-  topHair.rotation.x = -0.32;
-  topHair.position.set(0, 0.03, -0.032);
-  headGroup.add(topHair);
-
-  const backHair = new THREE.Mesh(new THREE.SphereGeometry(0.204, 22, 22), hairMat);
-  backHair.position.set(0, 0.01, -0.065);
-  headGroup.add(backHair);
-
-  if (cfg.beard) {
-    const chinBeard = new THREE.Mesh(new THREE.CapsuleGeometry(0.075, 0.08, 8, 16), hairMat);
-    chinBeard.rotation.z = Math.PI / 2;
-    chinBeard.scale.set(0.66, 1.0, 0.72);
-    chinBeard.position.set(0, -0.145, 0.095);
-    headGroup.add(chinBeard);
-  }
-
-  if (cfg.mustache) {
-    const stache = new THREE.Mesh(new THREE.CapsuleGeometry(0.016, 0.064, 6, 12), hairMat);
-    stache.rotation.z = Math.PI / 2;
-    stache.position.set(0, -0.032, 0.212);
-    headGroup.add(stache);
-  }
-
-  if (cfg.longHair) {
-    [-0.185, 0.185].forEach((sx) => {
-      const strand = new THREE.Mesh(new THREE.CapsuleGeometry(0.064, 0.3, 8, 16), hairMat);
-      strand.position.set(sx, -0.1, -0.035);
-      headGroup.add(strand);
-    });
-    const backDrape = new THREE.Mesh(new THREE.CapsuleGeometry(0.18, 0.24, 10, 18), hairMat);
-    backDrape.position.set(0, -0.08, -0.095);
-    headGroup.add(backDrape);
-  }
-
-  if (cfg.ponytail) {
-    const tail = new THREE.Mesh(new THREE.CapsuleGeometry(0.068, 0.26, 8, 14), hairMat);
-    tail.position.set(0, 0.02, -0.25);
-    tail.rotation.x = 0.45;
-    headGroup.add(tail);
-  }
-
-  if (cfg.pigtails) {
-    const bangs = new THREE.Mesh(new THREE.CapsuleGeometry(0.044, 0.16, 8, 14), hairMat);
-    bangs.rotation.z = Math.PI / 2;
-    bangs.position.set(0, 0.155, 0.12);
-    headGroup.add(bangs);
-
-    [-0.22, 0.22].forEach((px, pi) => {
-      const puff = new THREE.Mesh(new THREE.SphereGeometry(0.078, 14, 14), hairMat);
-      puff.position.set(px, 0.06, -0.04);
-      headGroup.add(puff);
-      const tie = new THREE.Mesh(
-        new THREE.TorusGeometry(0.04, 0.012, 8, 16),
-        new THREE.MeshBasicMaterial({ color: 0xf0568c })
-      );
-      tie.position.set(px * 0.88, 0.08, -0.03);
-      tie.rotation.y = pi === 0 ? 0.6 : -0.6;
-      headGroup.add(tie);
-    });
-  }
-
-  if (cfg.spikyHair) {
-    [-0.08, 0, 0.08].forEach((sx, si) => {
-      const tuft = new THREE.Mesh(new THREE.ConeGeometry(0.048, 0.11, 10), hairMat);
-      tuft.position.set(sx, 0.23, 0.04 - Math.abs(si - 1) * 0.03);
-      tuft.rotation.x = 0.28;
-      headGroup.add(tuft);
-    });
-  }
-
-  if (cfg.bunHair) {
-    const bun = new THREE.Mesh(new THREE.SphereGeometry(0.092, 18, 18), hairMat);
-    bun.position.set(0, 0.23, -0.07);
-    headGroup.add(bun);
-  }
-
-  if (cfg.glasses) {
-    const frameMat = new THREE.MeshStandardMaterial({ color: 0x6b5b52, metalness: 0.65, roughness: 0.25 });
-    [-0.072, 0.072].forEach((gx) => {
-      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.048, 0.006, 8, 24), frameMat);
-      rim.position.set(gx, 0.028, 0.226);
-      headGroup.add(rim);
-    });
-    const bridge = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.048, 8), frameMat);
-    bridge.rotation.z = Math.PI / 2;
-    bridge.position.set(0, 0.032, 0.226);
-    headGroup.add(bridge);
-  }
-
+  headGroup.add(charMesh);
   group.add(headGroup);
+
+  // Lightweight stub pivots to preserve subtle parallax sway API cleanly
+  const eyesGroup = new THREE.Group();
+  const rightArmPivot = new THREE.Group();
+
   group.scale.setScalar(cfg.scale);
 
   return { group, headGroup, eyesGroup, rightArmPivot };
@@ -506,7 +296,6 @@ export function buildRealisticCharacter(
 export function buildArchitecturalHome(): THREE.Group {
   const home = new THREE.Group();
 
-  // Soft lawn/plaza base
   const pad = new THREE.Mesh(
     new THREE.CylinderGeometry(0.56, 0.6, 0.06, 32),
     new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.5 })
@@ -514,7 +303,6 @@ export function buildArchitecturalHome(): THREE.Group {
   pad.position.y = 0.03;
   home.add(pad);
 
-  // Main house body
   const walls = new THREE.Mesh(
     new THREE.BoxGeometry(0.68, 0.44, 0.54),
     new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.45 })
@@ -523,7 +311,6 @@ export function buildArchitecturalHome(): THREE.Group {
   walls.castShadow = true;
   home.add(walls);
 
-  // Pitched terracotta roof
   const roof = new THREE.Mesh(
     new THREE.ConeGeometry(0.56, 0.34, 4),
     new THREE.MeshStandardMaterial({ color: 0xe05a47, roughness: 0.5 })
@@ -532,7 +319,6 @@ export function buildArchitecturalHome(): THREE.Group {
   roof.position.y = 0.67;
   home.add(roof);
 
-  // Chimney
   const chimney = new THREE.Mesh(
     new THREE.BoxGeometry(0.09, 0.22, 0.09),
     new THREE.MeshStandardMaterial({ color: 0xb94637, roughness: 0.6 })
@@ -540,7 +326,6 @@ export function buildArchitecturalHome(): THREE.Group {
   chimney.position.set(0.18, 0.72, -0.1);
   home.add(chimney);
 
-  // Front wooden door
   const door = new THREE.Mesh(
     new THREE.BoxGeometry(0.14, 0.24, 0.03),
     new THREE.MeshStandardMaterial({ color: 0x7c533c, roughness: 0.6 })
@@ -548,7 +333,6 @@ export function buildArchitecturalHome(): THREE.Group {
   door.position.set(0, 0.18, 0.275);
   home.add(door);
 
-  // Warm glowing windows
   const winMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
   [-0.2, 0.2].forEach((wx) => {
     const win = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.03), winMat);
