@@ -13,7 +13,7 @@ import { User, Family, NotificationItem } from "../types";
 
 interface HeaderProps {
   theme: "light" | "dark";
-  onToggleTheme: () => void;
+  onToggleTheme: (e?: React.MouseEvent<HTMLElement>) => void;
   user: User;
   activeFamily: Family | null;
   onLogout: () => void;
@@ -78,7 +78,7 @@ export const Header: React.FC<HeaderProps> = ({
             aria-label="AI Assistant"
             title="HomeSync AI Assistant"
           >
-            <Sparkles size={19} strokeWidth={1.8} color="var(--accent)" />
+            <Sparkles size={19} strokeWidth={1.8} color="var(--accent)" className="svg-anim-sparkle" />
           </button>
         )}
 
@@ -86,7 +86,7 @@ export const Header: React.FC<HeaderProps> = ({
         <button
           id="theme-toggle-btn"
           className="glass-icon-btn"
-          onClick={onToggleTheme}
+          onClick={(e) => onToggleTheme(e)}
           aria-label={theme === "light" ? "Switch to Dark Mode" : "Switch to Light Mode"}
           title={theme === "light" ? "Dark Mode" : "Light Mode"}
         >

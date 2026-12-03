@@ -278,13 +278,13 @@ export const DashboardView: React.FC<DashboardProps> = ({
         </button>
         <button type="button" className="mobile-action-tile" onClick={() => onNavigate("Care")}>
           <div className="mobile-action-tile-icon" style={{ color: "var(--chip-medicine)" }}>
-            <HeartPulse size={20} strokeWidth={1.9} />
+            <HeartPulse size={20} strokeWidth={1.9} className="svg-anim-heart" />
           </div>
           <span className="mobile-action-tile-label">Care</span>
         </button>
         <button type="button" className="mobile-action-tile" onClick={() => onNavigate("Map")}>
           <div className="mobile-action-tile-icon" style={{ color: "var(--chip-map)" }}>
-            <MapPin size={20} strokeWidth={1.9} />
+            <MapPin size={20} strokeWidth={1.9} className="svg-anim-pin" />
           </div>
           <span className="mobile-action-tile-label">India Map</span>
         </button>
@@ -318,7 +318,7 @@ export const DashboardView: React.FC<DashboardProps> = ({
           <div>
             <div className="panel-header">
               <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                <HeartPulse size={17} color="var(--chip-medicine)" strokeWidth={1.9} />
+                <HeartPulse size={17} color="var(--chip-medicine)" strokeWidth={1.9} className="svg-anim-heart" />
                 <span className="panel-title">Medicine & Care</span>
               </div>
               <span className="panel-link" onClick={() => onNavigate("Care")}>

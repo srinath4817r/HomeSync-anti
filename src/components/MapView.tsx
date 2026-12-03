@@ -8,6 +8,7 @@ import {
   Satellite,
   Map as MapIcon,
   Shield,
+  Home,
 } from "lucide-react";
 import { api } from "../api/client";
 import { Family, NearbyPlace, LocationSnapshot, SavedLocation } from "../types";
@@ -18,7 +19,7 @@ interface MapProps {
 
 type MapLayerMode = "hybrid" | "satellite" | "street";
 
-// Default India center (New Delhi) when household home coordinates are not yet set
+// Default India center (New Delhi) used only while acquiring real-time GPS
 const INDIA_DEFAULT_LAT = 28.6139;
 const INDIA_DEFAULT_LNG = 77.2090;
 
@@ -31,6 +32,8 @@ export const MapView: React.FC<MapProps> = ({ family }) => {
   const markersLayerRef = useRef<L.LayerGroup | null>(null);
   const mapplsMapRef = useRef<any>(null);
   const mapplsMarkersRef = useRef<any[]>([]);
+  const lastBroadcastRef = useRef<number>(0);
+  const centeredOnFirstGpsRef = useRef<boolean>(false);
 
   const [places, setPlaces] = useState<NearbyPlace[]>([]);
   const [placeSource, setPlaceSource] = useState<string>("india-live");
@@ -40,18 +43,28 @@ export const MapView: React.FC<MapProps> = ({ family }) => {
   const [radius] = useState(2500);
   const [loading, setLoading] = useState(false);
   const [sharingEnabled, setSharingEnabled] = useState(false);
-  const [precision, setPrecision] = useState<"approximate" | "precise">("approximate");
+  const [precision, setPrecision] = useState<"approximate" | "precise">("precise");
   const [layerMode, setLayerMode] = useState<MapLayerMode>("hybrid");
   const [mapplsKey, setMapplsKey] = useState<string | null>(null);
   const [mapplsReady, setMapplsReady] = useState(false);
 
-  const defaultLat = family.home_latitude || INDIA_DEFAULT_LAT;
-  const defaultLng = family.home_longitude || INDIA_DEFAULT_LNG;
+  const [homeCoords, setHomeCoords] = useState<{ lat: number; lng: number }>({
+    lat: family.home_latitude || INDIA_DEFAULT_LAT,
+    lng: family.home_longitude || INDIA_DEFAULT_LNG,
+  });
 
   const [currentCenter, setCurrentCenter] = useState<{ lat: number; lng: number }>({
-    lat: defaultLat,
-    lng: defaultLng,
+    lat: family.home_latitude || INDIA_DEFAULT_LAT,
+    lng: family.home_longitude || INDIA_DEFAULT_LNG,
   });
+
+  const [liveGps, setLiveGps] = useState<{
+    lat: number;
+    lng: number;
+    accuracy: number;
+    updatedAt: number;
+  } | null>(null);
+  const [gpsStatus, setGpsStatus] = useState<string>("Acquiring live GPS...");
 
   // Check if Mappls API key is configured on the server
   useEffect(() => {
@@ -64,13 +77,83 @@ export const MapView: React.FC<MapProps> = ({ family }) => {
           setMapplsKey(cfg.mapplsApiKey);
         }
       })
-      .catch(() => {
-        // Fallback smoothly to Leaflet Satellite/India view
-      });
+      .catch(() => {});
     return () => {
       active = false;
     };
   }, [family.id]);
+
+  // Real-time High-Accuracy GPS Watch
+  useEffect(() => {
+    if (!navigator.geolocation) {
+      setGpsStatus("Geolocation unavailable in browser");
+      return;
+    }
+
+    const watchId = navigator.geolocation.watchPosition(
+      (pos) => {
+        const coords = {
+          lat: pos.coords.latitude,
+          lng: pos.coords.longitude,
+          accuracy: Math.round(pos.coords.accuracy || 25),
+          updatedAt: Date.now(),
+        };
+        setLiveGps(coords);
+        setGpsStatus(`Live GPS ±${coords.accuracy}m`);
+
+        // Automatically center on live GPS on first fix if no home coordinates were saved
+        if (!centeredOnFirstGpsRef.current) {
+          centeredOnFirstGpsRef.current = true;
+          if (!family.home_latitude) {
+            setHomeCoords({ lat: coords.lat, lng: coords.lng });
+          }
+          setCurrentCenter({ lat: coords.lat, lng: coords.lng });
+          if (leafletMapRef.current) {
+            leafletMapRef.current.flyTo([coords.lat, coords.lng], 15);
+          } else if (mapplsMapRef.current) {
+            try {
+              mapplsMapRef.current.setCenter?.({ lat: coords.lat, lng: coords.lng });
+              mapplsMapRef.current.setZoom?.(15);
+            } catch {}
+          }
+        }
+      },
+      (err) => {
+        if (err.code === 1) {
+          setGpsStatus("GPS permission blocked — enable location in browser");
+        } else {
+          setGpsStatus("GPS signal weak — retrying...");
+        }
+      },
+      {
+        enableHighAccuracy: true,
+        timeout: 15000,
+        maximumAge: 0,
+      }
+    );
+
+    return () => {
+      navigator.geolocation.clearWatch(watchId);
+    };
+  }, [family.home_latitude]);
+
+  // Stream real-time GPS to server when sharingEnabled is ON (throttled every 10s)
+  useEffect(() => {
+    if (!sharingEnabled || !liveGps) return;
+    const now = Date.now();
+    if (now - lastBroadcastRef.current < 10000) return;
+    lastBroadcastRef.current = now;
+
+    api
+      .recordLocation(family.id, {
+        latitude: liveGps.lat,
+        longitude: liveGps.lng,
+        accuracy: liveGps.accuracy,
+      })
+      .then(() => api.getLatestLocations(family.id))
+      .then((res) => setMemberLocations(res.locations || []))
+      .catch(() => {});
+  }, [sharingEnabled, liveGps, family.id]);
 
   // Dynamically load Mappls Web SDK v3.0 when MAPPLS_API_KEY is configured
   useEffect(() => {
@@ -101,7 +184,6 @@ export const MapView: React.FC<MapProps> = ({ family }) => {
         }
       };
       script.onerror = () => {
-        console.warn("Mappls SDK failed to load; using Satellite fallback.");
         setMapplsReady(false);
       };
       document.body.appendChild(script);
@@ -117,7 +199,7 @@ export const MapView: React.FC<MapProps> = ({ family }) => {
     try {
       const map = new mappls.Map(mapplsContainerRef.current, {
         center: [currentCenter.lat, currentCenter.lng],
-        zoom: 14,
+        zoom: 15,
         maxZoom: 18,
         minZoom: 4,
         geolocation: true,
@@ -129,18 +211,15 @@ export const MapView: React.FC<MapProps> = ({ family }) => {
       return () => {
         try {
           map.remove?.();
-        } catch {
-          // ignore cleanup error
-        }
+        } catch {}
         mapplsMapRef.current = null;
       };
-    } catch (err) {
-      console.warn("Mappls initialization failed, falling back to Leaflet:", err);
+    } catch {
       setMapplsReady(false);
     }
   }, [mapplsReady]);
 
-  // Initialize Leaflet Satellite / Hybrid India Map (active fallback or when Mappls key isn't set)
+  // Initialize Leaflet Satellite / Hybrid India Map
   useEffect(() => {
     if (mapplsReady || !mapContainerRef.current || leafletMapRef.current) return;
 
@@ -180,14 +259,12 @@ export const MapView: React.FC<MapProps> = ({ family }) => {
         maxZoom: 19,
       }).addTo(map);
     } else {
-      // High-resolution Satellite Imagery (great accuracy for India)
       baseLayerRef.current = L.tileLayer(
         "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
         { maxZoom: 19 }
       ).addTo(map);
 
       if (layerMode === "hybrid") {
-        // Road & Place Labels overlay for Hybrid Satellite view
         labelLayerRef.current = L.tileLayer(
           "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",
           { maxZoom: 19 }
@@ -201,7 +278,7 @@ export const MapView: React.FC<MapProps> = ({ family }) => {
     api.getLocationSettings(family.id).then((res) => {
       if (res.settings) {
         setSharingEnabled(Boolean(res.settings.enabled));
-        setPrecision(res.settings.precision || "approximate");
+        setPrecision(res.settings.precision || "precise");
       }
     });
 
@@ -238,7 +315,7 @@ export const MapView: React.FC<MapProps> = ({ family }) => {
     searchPlaces();
   }, [family.id, category, radius, currentCenter.lat, currentCenter.lng]);
 
-  // Update markers for Leaflet or Mappls
+  // Update markers for Leaflet or Mappls (including Home Icon Pin & Live GPS Pulse)
   useEffect(() => {
     if (mapplsReady && mapplsMapRef.current) {
       const mappls = (window as any).mappls;
@@ -253,10 +330,19 @@ export const MapView: React.FC<MapProps> = ({ family }) => {
         try {
           const homeMarker = new mappls.Marker({
             map: mapplsMapRef.current,
-            position: { lat: currentCenter.lat, lng: currentCenter.lng },
-            popupHtml: `<b>Household Center</b><br>${family.name}`,
+            position: { lat: homeCoords.lat, lng: homeCoords.lng },
+            popupHtml: `<b>🏠 ${family.name} (Home)</b>`,
           });
           mapplsMarkersRef.current.push(homeMarker);
+
+          if (liveGps) {
+            const gpsMarker = new mappls.Marker({
+              map: mapplsMapRef.current,
+              position: { lat: liveGps.lat, lng: liveGps.lng },
+              popupHtml: `<b>Your Live GPS</b><br>Accuracy: ±${liveGps.accuracy}m`,
+            });
+            mapplsMarkersRef.current.push(gpsMarker);
+          }
 
           memberLocations.forEach((m) => {
             const mm = new mappls.Marker({
@@ -275,9 +361,7 @@ export const MapView: React.FC<MapProps> = ({ family }) => {
             });
             mapplsMarkersRef.current.push(pm);
           });
-        } catch (err) {
-          console.warn("Mappls marker render error:", err);
-        }
+        } catch {}
       }
       return;
     }
@@ -285,18 +369,51 @@ export const MapView: React.FC<MapProps> = ({ family }) => {
     if (!markersLayerRef.current || !leafletMapRef.current) return;
     markersLayerRef.current.clearLayers();
 
-    // 1. Center marker (home / user focus)
+    // 1. Animated Home Icon Pin at Household Home
     const homeIcon = L.divIcon({
-      className: "custom-pin",
-      html: `<div style="background:#E05A47;color:#fff;width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;box-shadow:0 0 16px rgba(224,90,71,0.6);border:2px solid #fff;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></div>`,
-      iconSize: [34, 34],
-      iconAnchor: [17, 17],
+      className: "custom-home-pin",
+      html: `
+        <div style="position:relative;width:42px;height:42px;display:flex;align-items:center;justify-content:center;">
+          <div style="position:absolute;inset:0;border-radius:50%;background:rgba(59,130,246,0.28);animation:gpsPulseRing 2.2s ease-out infinite;"></div>
+          <div style="position:relative;background:linear-gradient(135deg,#3B82F6,#8B5CF6);color:#fff;width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 16px rgba(59,130,246,0.55);border:2.5px solid #fff;">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+          </div>
+        </div>
+      `,
+      iconSize: [42, 42],
+      iconAnchor: [21, 21],
     });
-    L.marker([currentCenter.lat, currentCenter.lng], { icon: homeIcon })
-      .bindPopup(`<b>Household Center</b><br>${family.name}`)
+    L.marker([homeCoords.lat, homeCoords.lng], { icon: homeIcon })
+      .bindPopup(`<b>Home • ${family.name}</b><br>${homeCoords.lat.toFixed(5)}, ${homeCoords.lng.toFixed(5)}`)
       .addTo(markersLayerRef.current);
 
-    // 2. Saved household locations
+    // 2. Real-Time Live GPS Beacon & Accuracy Circle
+    if (liveGps) {
+      L.circle([liveGps.lat, liveGps.lng], {
+        radius: Math.min(liveGps.accuracy, 500),
+        color: "#0EA5E9",
+        fillColor: "#38BDF8",
+        fillOpacity: 0.16,
+        weight: 1.5,
+      }).addTo(markersLayerRef.current);
+
+      const liveGpsIcon = L.divIcon({
+        className: "live-gps-pin",
+        html: `
+          <div style="position:relative;width:28px;height:28px;display:flex;align-items:center;justify-content:center;">
+            <div style="position:absolute;inset:0;border-radius:50%;background:rgba(14,165,233,0.4);animation:gpsPulseRing 1.6s ease-out infinite;"></div>
+            <div style="position:relative;width:14px;height:14px;border-radius:50%;background:#0284C7;border:3px solid #fff;box-shadow:0 2px 8px rgba(2,132,199,0.7);"></div>
+          </div>
+        `,
+        iconSize: [28, 28],
+        iconAnchor: [14, 14],
+      });
+      L.marker([liveGps.lat, liveGps.lng], { icon: liveGpsIcon })
+        .bindPopup(`<b>Your Real-Time GPS</b><br>Lat: ${liveGps.lat.toFixed(5)}, Lng: ${liveGps.lng.toFixed(5)}<br>Accuracy: ±${liveGps.accuracy}m`)
+        .addTo(markersLayerRef.current);
+    }
+
+    // 3. Saved household locations
     savedLocations.forEach((loc) => {
       const savedIcon = L.divIcon({
         className: "saved-pin",
@@ -309,7 +426,7 @@ export const MapView: React.FC<MapProps> = ({ family }) => {
         .addTo(markersLayerRef.current!);
     });
 
-    // 3. Member locations
+    // 4. Member locations
     memberLocations.forEach((m) => {
       const memberIcon = L.divIcon({
         className: "member-pin",
@@ -322,7 +439,7 @@ export const MapView: React.FC<MapProps> = ({ family }) => {
         .addTo(markersLayerRef.current!);
     });
 
-    // 4. Place markers
+    // 5. Place markers
     places.forEach((p) => {
       const placeIcon = L.divIcon({
         className: "place-pin",
@@ -334,7 +451,7 @@ export const MapView: React.FC<MapProps> = ({ family }) => {
         .bindPopup(`<b>${p.name}</b><br>${p.address || p.category}<br>${p.distance_meters ? `${p.distance_meters}m away` : ""}`)
         .addTo(markersLayerRef.current!);
     });
-  }, [places, memberLocations, savedLocations, currentCenter, mapplsReady]);
+  }, [places, memberLocations, savedLocations, homeCoords, liveGps, mapplsReady, family.name]);
 
   const focusCoordinates = (lat: number, lng: number, zoom = 16) => {
     if (mapplsReady && mapplsMapRef.current) {
@@ -357,16 +474,14 @@ export const MapView: React.FC<MapProps> = ({ family }) => {
       });
       setSharingEnabled(nextState);
 
-      if (nextState && navigator.geolocation) {
-        navigator.geolocation.getCurrentPosition(async (pos) => {
-          await api.recordLocation(family.id, {
-            latitude: pos.coords.latitude,
-            longitude: pos.coords.longitude,
-            accuracy: pos.coords.accuracy,
-          });
-          const res = await api.getLatestLocations(family.id);
-          setMemberLocations(res.locations || []);
+      if (nextState && liveGps) {
+        await api.recordLocation(family.id, {
+          latitude: liveGps.lat,
+          longitude: liveGps.lng,
+          accuracy: liveGps.accuracy,
         });
+        const res = await api.getLatestLocations(family.id);
+        setMemberLocations(res.locations || []);
       }
     } catch (err: any) {
       alert(err.message || "Failed to update location sharing");
@@ -388,12 +503,45 @@ export const MapView: React.FC<MapProps> = ({ family }) => {
   };
 
   const handleUseMyLocation = () => {
+    if (liveGps) {
+      setCurrentCenter({ lat: liveGps.lat, lng: liveGps.lng });
+      focusCoordinates(liveGps.lat, liveGps.lng, 16);
+      return;
+    }
     if (navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition((pos) => {
-        const coords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-        setCurrentCenter(coords);
-        focusCoordinates(coords.lat, coords.lng, 15);
+      setGpsStatus("Fetching high-accuracy GPS...");
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const coords = {
+            lat: pos.coords.latitude,
+            lng: pos.coords.longitude,
+            accuracy: Math.round(pos.coords.accuracy || 25),
+            updatedAt: Date.now(),
+          };
+          setLiveGps(coords);
+          setGpsStatus(`Live GPS ±${coords.accuracy}m`);
+          setCurrentCenter({ lat: coords.lat, lng: coords.lng });
+          focusCoordinates(coords.lat, coords.lng, 16);
+        },
+        () => {
+          setGpsStatus("Enable location permission in browser to get exact GPS");
+        },
+        { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
+      );
+    }
+  };
+
+  const handleSetHomeToGps = async () => {
+    const target = liveGps || currentCenter;
+    try {
+      await api.updateFamily(family.id, {
+        home_latitude: target.lat,
+        home_longitude: target.lng,
       });
+      setHomeCoords({ lat: target.lat, lng: target.lng });
+      focusCoordinates(target.lat, target.lng, 16);
+    } catch (err: any) {
+      alert(err.message || "Unable to save Home coordinates");
     }
   };
 
@@ -425,7 +573,7 @@ export const MapView: React.FC<MapProps> = ({ family }) => {
             ))}
           </div>
 
-          {/* Map Layer, Precision & Location Sharing Controls */}
+          {/* Map Layer, Precision & Real-time GPS Controls */}
           <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
             {!mapplsReady && (
               <div
@@ -460,7 +608,7 @@ export const MapView: React.FC<MapProps> = ({ family }) => {
                         fontSize: "0.75rem",
                         fontWeight: 700,
                         cursor: "pointer",
-                        background: active ? "var(--accent)" : "transparent",
+                        background: active ? "var(--accent-gradient)" : "transparent",
                         color: active ? "#fff" : "var(--text-muted)",
                       }}
                     >
@@ -477,9 +625,19 @@ export const MapView: React.FC<MapProps> = ({ family }) => {
               className="btn btn-secondary"
               style={{ padding: "6px 12px", fontSize: "0.8rem" }}
               onClick={handleUseMyLocation}
-              title="Center on my GPS location"
+              title="Center on real-time high-accuracy GPS"
             >
-              <Compass size={14} /> My GPS
+              <Compass size={14} className="svg-anim-pin" /> Live GPS
+            </button>
+
+            <button
+              type="button"
+              className="btn btn-secondary"
+              style={{ padding: "6px 12px", fontSize: "0.8rem" }}
+              onClick={handleSetHomeToGps}
+              title="Pin Household Home icon to your live GPS location"
+            >
+              <Home size={14} color="var(--accent)" /> Set Home
             </button>
 
             <button
@@ -528,15 +686,17 @@ export const MapView: React.FC<MapProps> = ({ family }) => {
           <div ref={mapContainerRef} style={{ width: "100%", height: "100%", zIndex: 1 }} />
         )}
 
-        {/* India Map Provider Status Pill */}
+        {/* India Map Provider & Live GPS Status Pill */}
         <div
           style={{
             position: "absolute",
             top: 14,
             right: 14,
-            background: "var(--surface-card)",
-            border: "1px solid var(--border-default)",
-            padding: "6px 12px",
+            background: "var(--surface-elevated)",
+            backdropFilter: "var(--glass-blur-sm)",
+            WebkitBackdropFilter: "var(--glass-blur-sm)",
+            border: "1px solid var(--border-strong)",
+            padding: "7px 14px",
             borderRadius: "var(--radius-pill)",
             fontSize: "0.75rem",
             fontWeight: 700,
@@ -545,17 +705,19 @@ export const MapView: React.FC<MapProps> = ({ family }) => {
             boxShadow: "var(--shadow-sm)",
             display: "flex",
             alignItems: "center",
-            gap: 6,
+            gap: 8,
           }}
         >
-          <Satellite size={13} color="var(--accent)" />
+          <Home size={13} color="var(--accent)" />
           <span>
             {mapplsReady
-              ? "Mappls India Maps Active"
+              ? "Mappls India Maps"
               : layerMode === "street"
-              ? "India Street Map • Mappls Ready"
-              : "India Satellite Imagery • Mappls Ready"}
+              ? "India Street • Mappls Ready"
+              : "India Satellite • Mappls Ready"}
           </span>
+          <span style={{ opacity: 0.4 }}>•</span>
+          <span style={{ color: liveGps ? "var(--chip-task)" : "var(--text-muted)" }}>{gpsStatus}</span>
         </div>
 
         {loading && (
@@ -564,8 +726,10 @@ export const MapView: React.FC<MapProps> = ({ family }) => {
               position: "absolute",
               bottom: 16,
               right: 16,
-              background: "var(--surface-card)",
-              border: "1px solid var(--border-default)",
+              background: "var(--surface-elevated)",
+              backdropFilter: "var(--glass-blur-sm)",
+              WebkitBackdropFilter: "var(--glass-blur-sm)",
+              border: "1px solid var(--border-strong)",
               padding: "6px 14px",
               borderRadius: "var(--radius-pill)",
               fontSize: "0.8rem",
@@ -593,9 +757,9 @@ export const MapView: React.FC<MapProps> = ({ family }) => {
 
         {places.length === 0 ? (
           <div className="empty-state" style={{ padding: "20px 0" }}>
-            <MapPin className="empty-icon" style={{ width: 40, height: 40 }} />
+            <MapPin className="empty-icon svg-anim-pin" style={{ width: 40, height: 40 }} />
             <div className="empty-title">No establishments found in this radius</div>
-            <div className="empty-subtitle">Try selecting a different category or tapping My GPS to search around you.</div>
+            <div className="empty-subtitle">Try selecting a different category or tapping Live GPS to search around you.</div>
           </div>
         ) : (
           <div className="grid-cols-3">

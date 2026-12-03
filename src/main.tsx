@@ -60,8 +60,26 @@ const App: React.FC = () => {
     localStorage.setItem("homesync_theme_v2", theme);
   }, [theme]);
 
-  const toggleTheme = () => {
-    setTheme(theme === "light" ? "dark" : "light");
+  const toggleTheme = (e?: React.MouseEvent<HTMLElement>) => {
+    const nextTheme = theme === "light" ? "dark" : "light";
+
+    if (e?.currentTarget) {
+      const rect = e.currentTarget.getBoundingClientRect();
+      const x = Math.round(rect.left + rect.width / 2);
+      const y = Math.round(rect.top + rect.height / 2);
+      document.documentElement.style.setProperty("--theme-x", `${x}px`);
+      document.documentElement.style.setProperty("--theme-y", `${y}px`);
+    }
+
+    const startVT = (document as any).startViewTransition;
+    if (typeof startVT === "function") {
+      startVT.call(document, () => {
+        document.documentElement.setAttribute("data-theme", nextTheme);
+        setTheme(nextTheme);
+      });
+    } else {
+      setTheme(nextTheme);
+    }
   };
 
   // Initial user session verification

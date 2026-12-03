@@ -46,7 +46,7 @@ const ARCHETYPE_STYLES: Record<
     shirt: 0x8db9dc,
     pants: 0x765c4e,
     hair: 0x433028,
-    skin: 0xf4c7aa,
+    skin: 0xf6ccb0,
     shoes: 0x4b382f,
     scale: 1.04,
     beard: true,
@@ -55,7 +55,7 @@ const ARCHETYPE_STYLES: Record<
     shirt: 0xe68b67,
     pants: 0x6f89aa,
     hair: 0x3b261f,
-    skin: 0xf5cbb0,
+    skin: 0xf7cfb5,
     shoes: 0x4c4048,
     scale: 0.96,
     longHair: true,
@@ -64,17 +64,17 @@ const ARCHETYPE_STYLES: Record<
     shirt: 0xf0cc65,
     pants: 0x4c6e8e,
     hair: 0x38261e,
-    skin: 0xf7ceb2,
+    skin: 0xf8d2b8,
     shoes: 0xd98a5f,
-    scale: 0.76,
+    scale: 0.78,
     bobHair: true,
   },
   senior: {
     shirt: 0xf3ece4,
     cardigan: 0xdc865e,
     pants: 0x5c4f49,
-    hair: 0xd5dce6,
-    skin: 0xf3c6aa,
+    hair: 0xd8dfe8,
+    skin: 0xf5cbb0,
     shoes: 0x453b37,
     scale: 0.98,
     glasses: true,
@@ -84,14 +84,16 @@ const ARCHETYPE_STYLES: Record<
 function buildStylizedCharacter(archetype: CharacterArchetype): {
   group: THREE.Group;
   headGroup: THREE.Group;
+  eyesGroup: THREE.Group;
+  rightArmPivot: THREE.Group;
 } {
   const cfg = ARCHETYPE_STYLES[archetype];
   const group = new THREE.Group();
 
-  const skinMat = new THREE.MeshStandardMaterial({ color: cfg.skin, roughness: 0.52, metalness: 0.02 });
-  const shirtMat = new THREE.MeshStandardMaterial({ color: cfg.shirt, roughness: 0.62, metalness: 0.03 });
+  const skinMat = new THREE.MeshStandardMaterial({ color: cfg.skin, roughness: 0.5, metalness: 0.02 });
+  const shirtMat = new THREE.MeshStandardMaterial({ color: cfg.shirt, roughness: 0.6, metalness: 0.03 });
   const pantsMat = new THREE.MeshStandardMaterial({ color: cfg.pants, roughness: 0.68, metalness: 0.02 });
-  const hairMat = new THREE.MeshStandardMaterial({ color: cfg.hair, roughness: 0.5, metalness: 0.05 });
+  const hairMat = new THREE.MeshStandardMaterial({ color: cfg.hair, roughness: 0.48, metalness: 0.04 });
   const shoeMat = new THREE.MeshStandardMaterial({ color: cfg.shoes, roughness: 0.55 });
 
   // Legs & Shoes
@@ -111,7 +113,6 @@ function buildStylizedCharacter(archetype: CharacterArchetype): {
     group.add(shoe);
   });
 
-  // Hips / Skirt for kid
   if (archetype === "kid") {
     const skirtGeo = new THREE.CylinderGeometry(0.145, 0.21, 0.2, 20);
     const skirt = new THREE.Mesh(skirtGeo, pantsMat);
@@ -120,7 +121,7 @@ function buildStylizedCharacter(archetype: CharacterArchetype): {
     group.add(skirt);
   }
 
-  // Torso (rounded Pixar-like sweater/shirt)
+  // Torso
   const torsoGeo = new THREE.CapsuleGeometry(0.155, 0.26, 10, 20);
   const torso = new THREE.Mesh(torsoGeo, shirtMat);
   torso.scale.set(1.06, 1, 0.84);
@@ -129,9 +130,8 @@ function buildStylizedCharacter(archetype: CharacterArchetype): {
   torso.receiveShadow = true;
   group.add(torso);
 
-  // Cardigan sides for senior
   if (cfg.cardigan) {
-    const cardMat = new THREE.MeshStandardMaterial({ color: cfg.cardigan, roughness: 0.68 });
+    const cardMat = new THREE.MeshStandardMaterial({ color: cfg.cardigan, roughness: 0.65 });
     [-0.09, 0.09].forEach((side) => {
       const panelGeo = new THREE.CapsuleGeometry(0.082, 0.27, 8, 16);
       const panel = new THREE.Mesh(panelGeo, cardMat);
@@ -142,165 +142,202 @@ function buildStylizedCharacter(archetype: CharacterArchetype): {
     });
   }
 
-  // Arms & Hands
+  // Left Arm
   const armMat = cfg.cardigan
     ? new THREE.MeshStandardMaterial({ color: cfg.cardigan, roughness: 0.65 })
     : shirtMat;
-  [-0.205, 0.205].forEach((xOffset, idx) => {
-    const armGeo = new THREE.CapsuleGeometry(0.046, 0.24, 8, 14);
-    const arm = new THREE.Mesh(armGeo, armMat);
-    arm.position.set(xOffset, 0.57, 0);
-    arm.rotation.z = idx === 0 ? 0.14 : -0.14;
-    arm.castShadow = true;
-    group.add(arm);
 
-    const handGeo = new THREE.SphereGeometry(0.048, 14, 14);
-    const hand = new THREE.Mesh(handGeo, skinMat);
-    hand.position.set(xOffset * 1.12, 0.41, 0.015);
-    group.add(hand);
-  });
+  const leftArm = new THREE.Mesh(new THREE.CapsuleGeometry(0.046, 0.24, 8, 14), armMat);
+  leftArm.position.set(-0.205, 0.57, 0);
+  leftArm.rotation.z = 0.14;
+  leftArm.castShadow = true;
+  group.add(leftArm);
+
+  const leftHand = new THREE.Mesh(new THREE.SphereGeometry(0.048, 14, 14), skinMat);
+  leftHand.position.set(-0.23, 0.41, 0.015);
+  group.add(leftHand);
+
+  // Right Arm with Shoulder Pivot (for friendly idle gestures / wave)
+  const rightArmPivot = new THREE.Group();
+  rightArmPivot.position.set(0.195, 0.69, 0);
+  const rightArm = new THREE.Mesh(new THREE.CapsuleGeometry(0.046, 0.24, 8, 14), armMat);
+  rightArm.position.set(0.015, -0.12, 0);
+  rightArm.rotation.z = -0.14;
+  rightArm.castShadow = true;
+  rightArmPivot.add(rightArm);
+
+  const rightHand = new THREE.Mesh(new THREE.SphereGeometry(0.048, 14, 14), skinMat);
+  rightHand.position.set(0.036, -0.28, 0.015);
+  rightArmPivot.add(rightHand);
+  group.add(rightArmPivot);
 
   // Neck
-  const neckGeo = new THREE.CylinderGeometry(0.055, 0.065, 0.1, 14);
-  const neck = new THREE.Mesh(neckGeo, skinMat);
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.065, 0.1, 14), skinMat);
   neck.position.set(0, 0.81, 0);
   group.add(neck);
 
-  // Head Group (independent gaze & nodding)
+  // Head Group
   const headGroup = new THREE.Group();
   headGroup.position.set(0, 1.0, 0);
 
-  // Rounded Cheek Head
-  const headGeo = new THREE.SphereGeometry(0.215, 28, 28);
-  const head = new THREE.Mesh(headGeo, skinMat);
-  head.scale.set(0.98, 1.04, 0.96);
+  // Clean Rounded Face Head (z front = +0.21)
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.215, 32, 32), skinMat);
+  head.scale.set(1, 1.03, 0.98);
   head.castShadow = true;
   headGroup.add(head);
 
   // Ears
-  [-0.205, 0.205].forEach((ex) => {
-    const earGeo = new THREE.SphereGeometry(0.042, 12, 12);
-    const ear = new THREE.Mesh(earGeo, skinMat);
-    ear.position.set(ex, -0.01, -0.01);
+  [-0.21, 0.21].forEach((ex) => {
+    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.042, 12, 12), skinMat);
+    ear.position.set(ex, -0.005, -0.01);
     ear.scale.set(0.65, 1, 0.7);
     headGroup.add(ear);
   });
 
-  // Cute Nose
-  const noseGeo = new THREE.SphereGeometry(0.028, 12, 12);
-  const nose = new THREE.Mesh(noseGeo, skinMat);
-  nose.position.set(0, -0.018, 0.205);
+  // Cute Nose clearly in front
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.025, 14, 14), skinMat);
+  nose.position.set(0, -0.016, 0.222);
   headGroup.add(nose);
 
-  // Warm Rosy Cheeks
-  const cheekMat = new THREE.MeshBasicMaterial({ color: 0xf08c7d, transparent: true, opacity: 0.35 });
+  // Rosy Cheeks
+  const cheekMat = new THREE.MeshBasicMaterial({ color: 0xf28b7d, transparent: true, opacity: 0.36 });
   [-0.105, 0.105].forEach((cx) => {
-    const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.036, 12, 12), cheekMat);
-    cheek.scale.set(1, 0.6, 0.4);
-    cheek.position.set(cx, -0.04, 0.175);
+    const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.034, 12, 12), cheekMat);
+    cheek.scale.set(1, 0.6, 0.35);
+    cheek.position.set(cx, -0.038, 0.184);
     headGroup.add(cheek);
   });
 
-  // Expressive Eyes with Glossy Catchlights
-  const eyeWhiteGeo = new THREE.SphereGeometry(0.03, 14, 14);
-  const eyePupilMat = new THREE.MeshStandardMaterial({ color: 0x1e2430, roughness: 0.15 });
+  // Bright Expressive Eyes Group (proud in front of head surface so NEVER clipped)
+  const eyesGroup = new THREE.Group();
+  const scleraMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  const pupilMat = new THREE.MeshStandardMaterial({ color: 0x161d29, roughness: 0.12 });
   const glintMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+
   [-0.072, 0.072].forEach((ex) => {
-    const eye = new THREE.Mesh(eyeWhiteGeo, eyePupilMat);
-    eye.scale.set(0.95, 1.15, 0.6);
-    eye.position.set(ex, 0.028, 0.192);
-    headGroup.add(eye);
+    const sclera = new THREE.Mesh(new THREE.SphereGeometry(0.035, 16, 16), scleraMat);
+    sclera.scale.set(1, 1.12, 0.35);
+    sclera.position.set(ex, 0.028, 0.206);
+    eyesGroup.add(sclera);
 
-    const glint = new THREE.Mesh(new THREE.SphereGeometry(0.009, 8, 8), glintMat);
-    glint.position.set(ex + 0.01, 0.04, 0.212);
-    headGroup.add(glint);
+    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.023, 14, 14), pupilMat);
+    pupil.scale.set(1, 1.1, 0.45);
+    pupil.position.set(ex, 0.028, 0.216);
+    eyesGroup.add(pupil);
 
-    // Eyebrow
+    const glint = new THREE.Mesh(new THREE.SphereGeometry(0.008, 8, 8), glintMat);
+    glint.position.set(ex + 0.009, 0.038, 0.226);
+    eyesGroup.add(glint);
+
+    // Eyebrows cleanly above eyes
     const brow = new THREE.Mesh(new THREE.CapsuleGeometry(0.01, 0.042, 4, 8), hairMat);
     brow.rotation.z = Math.PI / 2;
-    brow.position.set(ex, 0.082, 0.195);
-    headGroup.add(brow);
+    brow.position.set(ex, 0.084, 0.205);
+    eyesGroup.add(brow);
   });
+  headGroup.add(eyesGroup);
 
-  // Gentle Smile Arc
-  const smileGeo = new THREE.TorusGeometry(0.045, 0.009, 8, 16, Math.PI * 0.78);
-  const smileMat = new THREE.MeshBasicMaterial({ color: 0x994a42 });
+  // Warm Upward Smile (clearly visible on front face)
+  const smileGeo = new THREE.TorusGeometry(0.042, 0.0085, 10, 22, Math.PI * 0.72);
+  const smileMat = new THREE.MeshBasicMaterial({ color: 0xa1463e });
   const smile = new THREE.Mesh(smileGeo, smileMat);
-  smile.position.set(0, -0.055, 0.192);
-  smile.rotation.z = Math.PI * 1.11;
+  smile.position.set(0, -0.046, 0.208);
+  smile.rotation.z = Math.PI * 1.14;
   headGroup.add(smile);
 
-  // Hair & Accessories by Archetype
+  // Hair & Facial Details (Strictly behind/above front face!)
   if (cfg.beard) {
-    // Top sculpted hair
+    // Top sculpted hair shifted back so forehead/eyes are 100% open
     const topHair = new THREE.Mesh(
-      new THREE.SphereGeometry(0.228, 24, 24, 0, Math.PI * 2, 0, Math.PI * 0.56),
+      new THREE.SphereGeometry(0.224, 28, 22, 0, Math.PI * 2, 0, Math.PI * 0.48),
       hairMat
     );
-    topHair.position.set(0, 0.038, -0.018);
+    topHair.rotation.x = -0.34;
+    topHair.position.set(0, 0.03, -0.032);
     headGroup.add(topHair);
 
-    // Side/back hair volume
-    const backHair = new THREE.Mesh(new THREE.SphereGeometry(0.22, 20, 20), hairMat);
-    backHair.position.set(0, 0.02, -0.035);
+    // Back hair strictly behind z = -0.065
+    const backHair = new THREE.Mesh(new THREE.SphereGeometry(0.205, 22, 22), hairMat);
+    backHair.position.set(0, 0.01, -0.065);
     headGroup.add(backHair);
 
-    // Soft friendly beard
-    const beardGeo = new THREE.SphereGeometry(0.205, 22, 22, 0, Math.PI * 2, Math.PI * 0.54, Math.PI * 0.42);
-    const beard = new THREE.Mesh(beardGeo, hairMat);
-    beard.position.set(0, -0.025, 0.018);
-    beard.scale.set(1.02, 1.05, 0.99);
-    headGroup.add(beard);
+    // Neat sculpted chin/jaw beard strictly below mouth (y <= -0.105)
+    const chinBeard = new THREE.Mesh(new THREE.CapsuleGeometry(0.078, 0.08, 8, 16), hairMat);
+    chinBeard.rotation.z = Math.PI / 2;
+    chinBeard.scale.set(0.68, 1.0, 0.72);
+    chinBeard.position.set(0, -0.145, 0.095);
+    headGroup.add(chinBeard);
+
+    const jawUnder = new THREE.Mesh(new THREE.SphereGeometry(0.145, 18, 16), hairMat);
+    jawUnder.scale.set(1.05, 0.52, 0.92);
+    jawUnder.position.set(0, -0.155, 0.025);
+    headGroup.add(jawUnder);
   } else if (cfg.longHair) {
-    const crown = new THREE.Mesh(new THREE.SphereGeometry(0.23, 24, 24, 0, Math.PI * 2, 0, Math.PI * 0.62), hairMat);
-    crown.position.set(0, 0.03, -0.02);
+    const crown = new THREE.Mesh(
+      new THREE.SphereGeometry(0.226, 28, 22, 0, Math.PI * 2, 0, Math.PI * 0.5),
+      hairMat
+    );
+    crown.rotation.x = -0.3;
+    crown.position.set(0, 0.028, -0.03);
     headGroup.add(crown);
 
-    // Flowing side hair strands
-    [-0.17, 0.17].forEach((sx) => {
-      const strand = new THREE.Mesh(new THREE.CapsuleGeometry(0.072, 0.28, 8, 16), hairMat);
+    [-0.185, 0.185].forEach((sx) => {
+      const strand = new THREE.Mesh(new THREE.CapsuleGeometry(0.064, 0.28, 8, 16), hairMat);
       strand.position.set(sx, -0.09, -0.035);
       headGroup.add(strand);
     });
+
     const backDrape = new THREE.Mesh(new THREE.CapsuleGeometry(0.18, 0.24, 10, 18), hairMat);
-    backDrape.position.set(0, -0.08, -0.09);
+    backDrape.position.set(0, -0.08, -0.095);
     headGroup.add(backDrape);
   } else if (cfg.bobHair) {
-    const bobCap = new THREE.Mesh(new THREE.SphereGeometry(0.232, 24, 24, 0, Math.PI * 2, 0, Math.PI * 0.65), hairMat);
-    bobCap.position.set(0, 0.03, -0.02);
+    const bobCap = new THREE.Mesh(
+      new THREE.SphereGeometry(0.228, 28, 22, 0, Math.PI * 2, 0, Math.PI * 0.52),
+      hairMat
+    );
+    bobCap.rotation.x = -0.25;
+    bobCap.position.set(0, 0.032, -0.028);
     headGroup.add(bobCap);
 
-    // Cute front bangs
-    const bangs = new THREE.Mesh(new THREE.CapsuleGeometry(0.055, 0.18, 8, 14), hairMat);
+    // High forehead bangs (never covers eyebrows)
+    const bangs = new THREE.Mesh(new THREE.CapsuleGeometry(0.046, 0.16, 8, 14), hairMat);
     bangs.rotation.z = Math.PI / 2;
-    bangs.position.set(0, 0.145, 0.13);
+    bangs.position.set(0, 0.155, 0.12);
     headGroup.add(bangs);
 
-    [-0.165, 0.165].forEach((sx) => {
-      const sideBob = new THREE.Mesh(new THREE.CapsuleGeometry(0.068, 0.12, 8, 12), hairMat);
-      sideBob.position.set(sx, -0.02, -0.02);
+    [-0.18, 0.18].forEach((sx) => {
+      const sideBob = new THREE.Mesh(new THREE.CapsuleGeometry(0.062, 0.12, 8, 12), hairMat);
+      sideBob.position.set(sx, -0.02, -0.03);
       headGroup.add(sideBob);
     });
   } else {
-    // Senior silver hair + cozy top bun + glasses
-    const silverCap = new THREE.Mesh(new THREE.SphereGeometry(0.228, 24, 24, 0, Math.PI * 2, 0, Math.PI * 0.58), hairMat);
-    silverCap.position.set(0, 0.032, -0.018);
+    // Senior silver hair + cozy top bun + clear round spectacles
+    const silverCap = new THREE.Mesh(
+      new THREE.SphereGeometry(0.224, 28, 22, 0, Math.PI * 2, 0, Math.PI * 0.5),
+      hairMat
+    );
+    silverCap.rotation.x = -0.3;
+    silverCap.position.set(0, 0.03, -0.03);
     headGroup.add(silverCap);
 
+    const backSilver = new THREE.Mesh(new THREE.SphereGeometry(0.2, 20, 20), hairMat);
+    backSilver.position.set(0, 0.01, -0.065);
+    headGroup.add(backSilver);
+
     const bun = new THREE.Mesh(new THREE.SphereGeometry(0.092, 18, 18), hairMat);
-    bun.position.set(0, 0.24, -0.05);
+    bun.position.set(0, 0.23, -0.07);
     headGroup.add(bun);
 
     if (cfg.glasses) {
-      const frameMat = new THREE.MeshStandardMaterial({ color: 0x5c4f49, metalness: 0.6, roughness: 0.3 });
+      const frameMat = new THREE.MeshStandardMaterial({ color: 0x5c4f49, metalness: 0.6, roughness: 0.25 });
       [-0.072, 0.072].forEach((gx) => {
         const rim = new THREE.Mesh(new THREE.TorusGeometry(0.048, 0.006, 8, 24), frameMat);
-        rim.position.set(gx, 0.026, 0.212);
+        rim.position.set(gx, 0.028, 0.226);
         headGroup.add(rim);
       });
       const bridge = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.048, 8), frameMat);
       bridge.rotation.z = Math.PI / 2;
-      bridge.position.set(0, 0.032, 0.212);
+      bridge.position.set(0, 0.032, 0.226);
       headGroup.add(bridge);
     }
   }
@@ -308,8 +345,15 @@ function buildStylizedCharacter(archetype: CharacterArchetype): {
   group.add(headGroup);
   group.scale.setScalar(cfg.scale);
 
-  return { group, headGroup };
+  return { group, headGroup, eyesGroup, rightArmPivot };
 }
+
+const DEFAULT_FAMILY_ENSEMBLE: FamilyMember[] = [
+  { membership_id: -1, user_id: -1, name: "Alex", email: "", avatar_url: null, role: "parent", status: "active", joined_at: "" },
+  { membership_id: -2, user_id: -2, name: "Sarah", email: "", avatar_url: null, role: "spouse", status: "active", joined_at: "" },
+  { membership_id: -3, user_id: -3, name: "Maya", email: "", avatar_url: null, role: "child", status: "active", joined_at: "" },
+  { membership_id: -4, user_id: -4, name: "Grandma", email: "", avatar_url: null, role: "senior", status: "active", joined_at: "" },
+];
 
 export const LivingHomeStage: React.FC<LivingHomeProps> = ({
   family,
@@ -329,6 +373,24 @@ export const LivingHomeStage: React.FC<LivingHomeProps> = ({
       : currentHour >= 17 && currentHour < 21
       ? "evening"
       : "night";
+
+  // Always show a warm 4-character family ensemble (real members + companion slots if < 4)
+  const displayMembers: FamilyMember[] = React.useMemo(() => {
+    if (members.length >= 4) return members;
+    const base = [...members];
+    for (const comp of DEFAULT_FAMILY_ENSEMBLE) {
+      if (base.length >= 4) break;
+      const compType = resolveArchetype(comp, base.length);
+      const alreadyHas = base.some((m, i) => resolveArchetype(m, i) === compType);
+      if (!alreadyHas) {
+        base.push(comp);
+      }
+    }
+    while (base.length < 4) {
+      base.push(DEFAULT_FAMILY_ENSEMBLE[base.length]);
+    }
+    return base;
+  }, [members]);
 
   const sceneRef = useRef<THREE.Scene | null>(null);
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
@@ -355,9 +417,8 @@ export const LivingHomeStage: React.FC<LivingHomeProps> = ({
     const scene = new THREE.Scene();
     sceneRef.current = scene;
 
-    const countForCam = Math.max(members.length, 1);
     const camera = new THREE.PerspectiveCamera(34, width / height, 0.1, 100);
-    camera.position.set(0, 1.32, countForCam <= 2 ? 4.15 : 4.9);
+    camera.position.set(0, 1.25, 4.65);
     camera.lookAt(0, 0.72, 0);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
@@ -366,21 +427,20 @@ export const LivingHomeStage: React.FC<LivingHomeProps> = ({
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.08;
+    renderer.toneMappingExposure = 1.1;
     rendererRef.current = renderer;
 
     container.innerHTML = "";
     container.appendChild(renderer.domElement);
 
-    // Warm studio lighting matching Concept 1
-    const ambientLight = new THREE.AmbientLight(0xfff7f0, timePeriod === "night" ? 1.15 : 1.45);
+    const ambientLight = new THREE.AmbientLight(0xfff7f0, 1.5);
     scene.add(ambientLight);
 
-    const hemiLight = new THREE.HemisphereLight(0xf6f8fc, 0xe8d9cf, 0.8);
+    const hemiLight = new THREE.HemisphereLight(0xf6f8fc, 0xe8d9cf, 0.85);
     scene.add(hemiLight);
 
-    const keyLight = new THREE.DirectionalLight(0xfff8f2, 1.45);
-    keyLight.position.set(2.8, 5.5, 4.5);
+    const keyLight = new THREE.DirectionalLight(0xfffaf4, 1.4);
+    keyLight.position.set(2.5, 5.2, 4.8);
     keyLight.castShadow = true;
     keyLight.shadow.mapSize.width = 1024;
     keyLight.shadow.mapSize.height = 1024;
@@ -389,58 +449,43 @@ export const LivingHomeStage: React.FC<LivingHomeProps> = ({
     keyLight.shadow.bias = -0.001;
     scene.add(keyLight);
 
-    const fillLight = new THREE.DirectionalLight(0xd9ecff, 0.55);
-    fillLight.position.set(-3.2, 2.4, 2.5);
+    const fillLight = new THREE.DirectionalLight(0xdbeafe, 0.65);
+    fillLight.position.set(-3.0, 2.2, 3.2);
     scene.add(fillLight);
 
     // Two-tiered pearl/frosted circular pedestal (Concept 1)
-    const tier1Mat = new THREE.MeshStandardMaterial({
-      color: 0xf4f6fa,
-      roughness: 0.38,
-      metalness: 0.05,
-    });
-    const tier1 = new THREE.Mesh(new THREE.CylinderGeometry(2.35, 2.45, 0.1, 64), tier1Mat);
+    const tier1 = new THREE.Mesh(
+      new THREE.CylinderGeometry(2.35, 2.45, 0.1, 64),
+      new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.36, metalness: 0.04 })
+    );
     tier1.position.y = -0.06;
     tier1.receiveShadow = true;
     scene.add(tier1);
 
-    const tier2Mat = new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      roughness: 0.32,
-      metalness: 0.04,
-    });
-    const tier2 = new THREE.Mesh(new THREE.CylinderGeometry(1.95, 2.02, 0.09, 64), tier2Mat);
+    const tier2 = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.95, 2.02, 0.09, 64),
+      new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3, metalness: 0.04 })
+    );
     tier2.position.y = 0.025;
     tier2.receiveShadow = true;
     scene.add(tier2);
 
     const rimTorus = new THREE.Mesh(
-      new THREE.TorusGeometry(1.96, 0.018, 12, 64),
-      new THREE.MeshBasicMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.75 })
+      new THREE.TorusGeometry(1.96, 0.016, 12, 64),
+      new THREE.MeshBasicMaterial({ color: 0xdbe3ee, transparent: true, opacity: 0.8 })
     );
     rimTorus.rotation.x = Math.PI / 2;
     rimTorus.position.y = 0.07;
     scene.add(rimTorus);
 
-    // Build stylized 3D characters
-    const displayMembers =
-      members.length > 0
-        ? members
-        : [
-            { user_id: 1, name: "Alex (You)", role: "parent" } as any,
-            { user_id: 2, name: "Sarah", role: "spouse" } as any,
-            { user_id: 3, name: "Maya", role: "child" } as any,
-            { user_id: 4, name: "Grandma", role: "senior" } as any,
-          ];
-
     const avatarGroups: { [userId: number]: THREE.Group } = {};
     const count = displayMembers.length;
-    const spacing = Math.min(0.86, 3.0 / Math.max(count, 1));
+    const spacing = Math.min(0.76, 2.9 / Math.max(count, 1));
     const startX = -((count - 1) * spacing) / 2;
 
     displayMembers.forEach((m, idx) => {
       const archetype = resolveArchetype(m, idx);
-      const { group, headGroup } = buildStylizedCharacter(archetype);
+      const { group, headGroup, eyesGroup, rightArmPivot } = buildStylizedCharacter(archetype);
 
       const posX = startX + idx * spacing;
       const posZ = -Math.abs(posX) * 0.14;
@@ -450,10 +495,12 @@ export const LivingHomeStage: React.FC<LivingHomeProps> = ({
       (group as any).userData = {
         member: m,
         headGroup,
+        eyesGroup,
+        rightArmPivot,
         initialY: baseY,
         initialZ: posZ,
         initialX: posX,
-        phase: idx * 0.9,
+        phase: idx * 1.15,
         isHome: idx % 3 !== 2,
       };
 
@@ -526,20 +573,36 @@ export const LivingHomeStage: React.FC<LivingHomeProps> = ({
         const uData = group.userData;
         if (!uData) return;
 
-        const floatY = Math.sin(time * 1.6 + uData.phase) * 0.015;
+        const floatY = Math.sin(time * 1.7 + uData.phase) * 0.014;
         const isHovered = hoveredIdRef.current === uData.member.user_id;
         const isSelected = selectedIdRef.current === uData.member.user_id;
 
-        const targetLift = isSelected ? 0.14 : isHovered ? 0.08 : 0;
+        const targetLift = isSelected ? 0.12 : isHovered ? 0.07 : 0;
         group.position.y += (uData.initialY + floatY + targetLift - group.position.y) * 0.12;
 
-        const targetRotY = mouseCoordsRef.current.x * 0.25 - group.position.x * 0.1;
-        const targetRotX = -mouseCoordsRef.current.y * 0.1;
+        // Subtle friendly idle sway + mouse tracking gaze
+        const idleYaw = Math.sin(time * 0.8 + uData.phase) * 0.06;
+        const targetRotY = mouseCoordsRef.current.x * 0.24 - group.position.x * 0.08 + idleYaw;
+        const targetRotX = -mouseCoordsRef.current.y * 0.08;
         group.rotation.y += (targetRotY - group.rotation.y) * 0.08;
 
         if (uData.headGroup) {
           uData.headGroup.rotation.x += (targetRotX - uData.headGroup.rotation.x) * 0.1;
-          uData.headGroup.rotation.y += (targetRotY * 0.45 - uData.headGroup.rotation.y) * 0.1;
+          uData.headGroup.rotation.y += (targetRotY * 0.4 - uData.headGroup.rotation.y) * 0.1;
+          uData.headGroup.rotation.z = Math.sin(time * 1.2 + uData.phase) * 0.03;
+        }
+
+        // Natural blinking every ~3.6 seconds
+        if (uData.eyesGroup) {
+          const blinkCycle = (time + uData.phase * 0.7) % 3.6;
+          const blinkScaleY = blinkCycle > 3.45 ? 0.12 : 1;
+          uData.eyesGroup.scale.y += (blinkScaleY - uData.eyesGroup.scale.y) * 0.35;
+        }
+
+        // Friendly arm wave when hovered/selected, subtle idle sway otherwise
+        if (uData.rightArmPivot) {
+          const targetArmZ = isHovered || isSelected ? 0.55 + Math.sin(time * 8) * 0.22 : Math.sin(time * 1.4 + uData.phase) * 0.05;
+          uData.rightArmPivot.rotation.z += (targetArmZ - uData.rightArmPivot.rotation.z) * 0.15;
         }
       });
 
@@ -569,19 +632,10 @@ export const LivingHomeStage: React.FC<LivingHomeProps> = ({
         renderer.domElement.parentElement.removeChild(renderer.domElement);
       }
     };
-  }, [members, timePeriod]);
+  }, [displayMembers, timePeriod]);
 
-  const activeCount = members.length || 4;
+  const activeCount = Math.max(members.length, 1);
   const homeCount = Math.max(1, Math.round(activeCount * 0.75));
-  const fallbackList =
-    members.length > 0
-      ? members
-      : [
-          { user_id: 1, name: "Alex", role: "parent" } as any,
-          { user_id: 2, name: "Sarah", role: "spouse" } as any,
-          { user_id: 3, name: "Maya", role: "child" } as any,
-          { user_id: 4, name: "Grandma", role: "senior" } as any,
-        ];
 
   return (
     <div
@@ -610,7 +664,7 @@ export const LivingHomeStage: React.FC<LivingHomeProps> = ({
             <span
               style={{
                 fontFamily: "var(--font-display)",
-                fontSize: "1.05rem",
+                fontSize: "1.06rem",
                 fontWeight: 700,
                 color: "var(--text)",
               }}
@@ -652,7 +706,7 @@ export const LivingHomeStage: React.FC<LivingHomeProps> = ({
             style={{ fontSize: "0.76rem", padding: "6px 13px" }}
             onClick={() => onNavigate("Map")}
           >
-            <MapPin size={14} color="var(--chip-map)" />
+            <MapPin size={14} color="var(--chip-map)" className="svg-anim-pin" />
             <span>India Map</span>
           </button>
           <button
@@ -683,10 +737,10 @@ export const LivingHomeStage: React.FC<LivingHomeProps> = ({
         <button
           type="button"
           className="liquid-status-orb"
-          onClick={() => setSelectedMember(fallbackList[0])}
+          onClick={() => setSelectedMember(displayMembers[0])}
           style={{
             position: "absolute",
-            left: "10%",
+            left: "8%",
             top: "26%",
             zIndex: 8,
             animationDelay: "0s",
@@ -700,10 +754,10 @@ export const LivingHomeStage: React.FC<LivingHomeProps> = ({
         <button
           type="button"
           className="liquid-status-orb"
-          onClick={() => setSelectedMember(fallbackList[Math.min(2, fallbackList.length - 1)])}
+          onClick={() => setSelectedMember(displayMembers[Math.min(2, displayMembers.length - 1)])}
           style={{
             position: "absolute",
-            right: "11%",
+            right: "9%",
             top: "14%",
             zIndex: 8,
             animationDelay: "1.1s",
@@ -720,7 +774,7 @@ export const LivingHomeStage: React.FC<LivingHomeProps> = ({
           onClick={() => onNavigate("Tasks")}
           style={{
             position: "absolute",
-            right: "10%",
+            right: "8%",
             bottom: "16%",
             zIndex: 8,
             animationDelay: "2.1s",
@@ -731,7 +785,7 @@ export const LivingHomeStage: React.FC<LivingHomeProps> = ({
         </button>
       </div>
 
-      {/* Interactive Member Pill Strip (No Scrollbars) */}
+      {/* Interactive Member Pill Strip */}
       <div
         style={{
           padding: "10px 20px 14px",
@@ -745,9 +799,10 @@ export const LivingHomeStage: React.FC<LivingHomeProps> = ({
         }}
       >
         <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
-          {fallbackList.map((m, idx) => {
+          {displayMembers.map((m, idx) => {
             const isSelected = selectedMember?.user_id === m.user_id;
             const isHovered = hoveredMember?.user_id === m.user_id;
+            const isCompanion = m.user_id < 0;
             return (
               <button
                 key={m.user_id}
@@ -765,6 +820,7 @@ export const LivingHomeStage: React.FC<LivingHomeProps> = ({
                   transition: "all 0.18s ease",
                   transform: isHovered || isSelected ? "translateY(-1px)" : "none",
                   boxShadow: isSelected ? "var(--shadow-sm)" : "none",
+                  opacity: isCompanion ? 0.85 : 1,
                 }}
               >
                 <span
@@ -779,7 +835,7 @@ export const LivingHomeStage: React.FC<LivingHomeProps> = ({
                   {m.name.split(" ")[0]}
                 </span>
                 <span style={{ fontSize: "0.7rem", color: "var(--text-muted)" }}>
-                  {idx % 3 === 2 ? "School" : "Home"}
+                  {isCompanion ? "Family" : idx % 3 === 2 ? "School" : "Home"}
                 </span>
               </button>
             );
@@ -831,7 +887,8 @@ export const LivingHomeStage: React.FC<LivingHomeProps> = ({
                   {selectedMember.name}
                 </div>
                 <div style={{ fontSize: "0.74rem", color: "var(--text-muted)" }}>
-                  {(selectedMember.role || "member").replace(/_/g, " ")} • Connected Device
+                  {(selectedMember.role || "member").replace(/_/g, " ")} •{" "}
+                  {selectedMember.user_id < 0 ? "Household Preview Slot" : "Connected Device"}
                 </div>
               </div>
             </div>
@@ -915,7 +972,7 @@ export const LivingHomeStage: React.FC<LivingHomeProps> = ({
               style={{ fontSize: "0.78rem", padding: "6px 14px" }}
               onClick={() => onNavigate("Family")}
             >
-              View Full Profile <ChevronRight size={13} />
+              {selectedMember.user_id < 0 ? "Invite Member" : "View Full Profile"} <ChevronRight size={13} />
             </button>
           </div>
         </div>
