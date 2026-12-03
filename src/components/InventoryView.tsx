@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { Package, Plus, Trash2, Clock, AlertTriangle } from "lucide-react";
 import { api } from "../api/client";
 import { Family, InventoryItem } from "../types";
+import { LiquidSelect } from "./LiquidSelect";
 
 export const InventoryView: React.FC<{ family: Family }> = ({ family }) => {
   const [items, setItems] = useState<InventoryItem[]>([]);
@@ -152,13 +153,17 @@ export const InventoryView: React.FC<{ family: Family }> = ({ family }) => {
               <div className="grid-cols-2">
                 <div className="form-group">
                   <label className="form-label">Category</label>
-                  <select className="form-select" value={category} onChange={(e) => setCategory(e.target.value)}>
-                    <option value="Tools">Tools & Equipment</option>
-                    <option value="Appliances">Appliances</option>
-                    <option value="Pantry">Pantry & Storage</option>
-                    <option value="Electronics">Electronics</option>
-                    <option value="First Aid">First Aid / Medical</option>
-                  </select>
+                  <LiquidSelect
+                    value={category}
+                    onChange={setCategory}
+                    options={[
+                      { value: "Tools", label: "Tools & Equipment" },
+                      { value: "Appliances", label: "Appliances" },
+                      { value: "Pantry", label: "Pantry & Storage" },
+                      { value: "Electronics", label: "Electronics" },
+                      { value: "First Aid", label: "First Aid / Medical" },
+                    ]}
+                  />
                 </div>
 
                 <div className="form-group">

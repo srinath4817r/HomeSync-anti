@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { api } from "../api/client";
 import { Family, Bill, FamilyMember } from "../types";
+import { LiquidSelect } from "./LiquidSelect";
 
 interface FinanceProps {
   family: Family;
@@ -222,14 +223,18 @@ export const FinanceView: React.FC<FinanceProps> = ({ family, members }) => {
 
                 <div className="form-group">
                   <label className="form-label">Category</label>
-                  <select className="form-select" value={category} onChange={(e) => setCategory(e.target.value)}>
-                    <option value="Utilities">Utilities (Power, Water, Gas)</option>
-                    <option value="Internet">Internet / Cable</option>
-                    <option value="Rent/Mortgage">Rent / Mortgage</option>
-                    <option value="Insurance">Insurance</option>
-                    <option value="Subscriptions">Subscriptions</option>
-                    <option value="Medical">Medical / Pharmacy</option>
-                  </select>
+                  <LiquidSelect
+                    value={category}
+                    onChange={setCategory}
+                    options={[
+                      { value: "Utilities", label: "Utilities (Power, Water, Gas)" },
+                      { value: "Internet", label: "Internet / Cable" },
+                      { value: "Rent/Mortgage", label: "Rent / Mortgage" },
+                      { value: "Insurance", label: "Insurance" },
+                      { value: "Subscriptions", label: "Subscriptions" },
+                      { value: "Medical", label: "Medical / Pharmacy" },
+                    ]}
+                  />
                 </div>
               </div>
 
@@ -246,29 +251,29 @@ export const FinanceView: React.FC<FinanceProps> = ({ family, members }) => {
 
                 <div className="form-group">
                   <label className="form-label">Recurrence</label>
-                  <select className="form-select" value={recurrence} onChange={(e) => setRecurrence(e.target.value)}>
-                    <option value="monthly">Monthly</option>
-                    <option value="one-time">One-time</option>
-                    <option value="quarterly">Quarterly</option>
-                    <option value="annual">Annual</option>
-                  </select>
+                  <LiquidSelect
+                    value={recurrence}
+                    onChange={setRecurrence}
+                    options={[
+                      { value: "monthly", label: "Monthly" },
+                      { value: "one-time", label: "One-time" },
+                      { value: "quarterly", label: "Quarterly" },
+                      { value: "annual", label: "Annual" },
+                    ]}
+                  />
                 </div>
               </div>
 
               <div className="form-group">
                 <label className="form-label">Responsible Member</label>
-                <select
-                  className="form-select"
+                <LiquidSelect
                   value={responsibleUserId}
-                  onChange={(e) => setResponsibleUserId(e.target.value)}
-                >
-                  <option value="">Whole Household</option>
-                  {members.map((m) => (
-                    <option key={m.user_id} value={m.user_id}>
-                      {m.name}
-                    </option>
-                  ))}
-                </select>
+                  onChange={setResponsibleUserId}
+                  options={[
+                    { value: "", label: "Whole Household" },
+                    ...members.map((m) => ({ value: String(m.user_id), label: m.name })),
+                  ]}
+                />
               </div>
 
               <div style={{ display: "flex", justifyContent: "flex-end", gap: 12, marginTop: 24 }}>

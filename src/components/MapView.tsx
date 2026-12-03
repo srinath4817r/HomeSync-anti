@@ -57,7 +57,7 @@ function buildMapLibreStyle(mode: MapLayerMode): maplibregl.StyleSpecification {
     sources["hybrid-labels"] = {
       type: "raster",
       tiles: [
-        "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",
+        "https://a.basemaps.cartocdn.com/rastertiles/voyager_only_labels/{z}/{x}/{y}.png",
       ],
       tileSize: 256,
       maxzoom: 19,
@@ -468,12 +468,18 @@ export const MapView: React.FC<MapProps> = ({ family }) => {
       );
     });
 
-    // 5. Place Markers
+    // 5. Place Markers (with visible nearby place names)
     places.forEach((p) => {
       const el = document.createElement("div");
-      el.innerHTML = `<div style="background:#0284C7;color:#fff;width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 10px rgba(2,132,199,0.5);border:2px solid #fff;cursor:pointer;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg></div>`;
+      el.style.cursor = "pointer";
+      el.innerHTML = `
+        <div style="display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:9999px;background:rgba(15,23,42,0.78);backdrop-filter:blur(10px);color:#fff;font-size:11px;font-weight:700;border:1px solid rgba(255,255,255,0.4);box-shadow:0 3px 10px rgba(0,0,0,0.35);white-space:nowrap;">
+          <span style="width:7px;height:7px;border-radius:50%;background:#38BDF8;display:inline-block;"></span>
+          <span>${p.name.slice(0, 24)}</span>
+        </div>
+      `;
       markersRef.current.push(
-        new maplibregl.Marker({ element: el })
+        new maplibregl.Marker({ element: el, anchor: "bottom" })
           .setLngLat([p.longitude, p.latitude])
           .setPopup(
             new maplibregl.Popup({ offset: 14 }).setHTML(

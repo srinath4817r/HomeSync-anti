@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { api } from "../api/client";
 import { Family, CarePlan, MedicineOccurrence, FamilyMember } from "../types";
+import { LiquidSelect } from "./LiquidSelect";
 
 interface CareProps {
   family: Family;
@@ -296,18 +297,14 @@ export const CareView: React.FC<CareProps> = ({ family, members }) => {
             <form onSubmit={handleCreatePlan}>
               <div className="form-group">
                 <label className="form-label">Subject Member *</label>
-                <select
-                  className="form-select"
+                <LiquidSelect
                   value={subjectUserId}
-                  onChange={(e) => setSubjectUserId(e.target.value)}
-                >
-                  <option value="">Myself (Current User)</option>
-                  {members.map((m) => (
-                    <option key={m.user_id} value={m.user_id}>
-                      {m.name} ({m.role})
-                    </option>
-                  ))}
-                </select>
+                  onChange={setSubjectUserId}
+                  options={[
+                    { value: "", label: "Myself (Current User)" },
+                    ...members.map((m) => ({ value: String(m.user_id), label: `${m.name} (${m.role})` })),
+                  ]}
+                />
               </div>
 
               <div className="grid-cols-2">
@@ -350,15 +347,15 @@ export const CareView: React.FC<CareProps> = ({ family, members }) => {
 
                 <div className="form-group">
                   <label className="form-label">Escalate if Unacknowledged</label>
-                  <select
-                    className="form-select"
+                  <LiquidSelect
                     value={escalationAfterMinutes}
-                    onChange={(e) => setEscalationAfterMinutes(e.target.value)}
-                  >
-                    <option value="15">After 15 minutes</option>
-                    <option value="30">After 30 minutes</option>
-                    <option value="60">After 1 hour</option>
-                  </select>
+                    onChange={setEscalationAfterMinutes}
+                    options={[
+                      { value: "15", label: "After 15 minutes" },
+                      { value: "30", label: "After 30 minutes" },
+                      { value: "60", label: "After 1 hour" },
+                    ]}
+                  />
                 </div>
               </div>
 

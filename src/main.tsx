@@ -17,6 +17,8 @@ import { RequestsView } from "./components/RequestsView";
 import { FamilyView } from "./components/FamilyView";
 import { AiModal } from "./components/AiModal";
 import { AuthScreen } from "./components/AuthScreen";
+import { LiquidSelect } from "./components/LiquidSelect";
+import { CharacterModelId, MODEL_SELECT_OPTIONS } from "./utils/characterModels";
 import { Plus, Shield, Clock } from "lucide-react";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./styles.css";
@@ -46,6 +48,9 @@ const App: React.FC = () => {
   const [newFamilyName, setNewFamilyName] = useState("");
   const [newFamilyCapacity, setNewFamilyCapacity] = useState("8");
   const [newFamilyAddress, setNewFamilyAddress] = useState("");
+  const [selectedCharacterModel, setSelectedCharacterModel] = useState<CharacterModelId>(
+    () => (localStorage.getItem("homesync_char_model_self") as CharacterModelId) || "adult_male_classic"
+  );
   const [creatingFamily, setCreatingFamily] = useState(false);
 
   // Join invitation token in URL path e.g. /join/:token
@@ -302,15 +307,27 @@ const App: React.FC = () => {
 
             <div className="form-group">
               <label className="form-label">Household Capacity</label>
-              <select
-                className="form-select"
+              <LiquidSelect
                 value={newFamilyCapacity}
-                onChange={(e) => setNewFamilyCapacity(e.target.value)}
-              >
-                <option value="4">Up to 4 members</option>
-                <option value="8">Up to 8 members (Standard)</option>
-                <option value="16">Up to 16 members (Extended)</option>
-              </select>
+                onChange={setNewFamilyCapacity}
+                options={[
+                  { value: "4", label: "Up to 4 members" },
+                  { value: "8", label: "Up to 8 members (Standard)" },
+                  { value: "16", label: "Up to 16 members (Extended)" },
+                ]}
+              />
+            </div>
+
+            <div className="form-group">
+              <label className="form-label">Your 3D Character Model</label>
+              <LiquidSelect
+                value={selectedCharacterModel}
+                onChange={(val) => {
+                  setSelectedCharacterModel(val as CharacterModelId);
+                  localStorage.setItem("homesync_char_model_self", val);
+                }}
+                options={MODEL_SELECT_OPTIONS}
+              />
             </div>
 
             <button
@@ -494,15 +511,27 @@ const App: React.FC = () => {
 
               <div className="form-group">
                 <label className="form-label">Member Capacity</label>
-                <select
-                  className="form-select"
+                <LiquidSelect
                   value={newFamilyCapacity}
-                  onChange={(e) => setNewFamilyCapacity(e.target.value)}
-                >
-                  <option value="4">Up to 4 members</option>
-                  <option value="8">Up to 8 members</option>
-                  <option value="16">Up to 16 members</option>
-                </select>
+                  onChange={setNewFamilyCapacity}
+                  options={[
+                    { value: "4", label: "Up to 4 members" },
+                    { value: "8", label: "Up to 8 members" },
+                    { value: "16", label: "Up to 16 members" },
+                  ]}
+                />
+              </div>
+
+              <div className="form-group">
+                <label className="form-label">Your 3D Character Model</label>
+                <LiquidSelect
+                  value={selectedCharacterModel}
+                  onChange={(val) => {
+                    setSelectedCharacterModel(val as CharacterModelId);
+                    localStorage.setItem("homesync_char_model_self", val);
+                  }}
+                  options={MODEL_SELECT_OPTIONS}
+                />
               </div>
 
               <div style={{ display: "flex", justifyContent: "flex-end", gap: 12, marginTop: 24 }}>

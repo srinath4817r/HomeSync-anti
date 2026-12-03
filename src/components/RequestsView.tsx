@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { HelpCircle, Plus, Clock, CheckCircle2, ChevronRight } from "lucide-react";
 import { api } from "../api/client";
 import { Family, ServiceRequest, FamilyMember } from "../types";
+import { LiquidSelect } from "./LiquidSelect";
 
 export const RequestsView: React.FC<{ family: Family; members: FamilyMember[] }> = ({ family, members }) => {
   const [requests, setRequests] = useState<ServiceRequest[]>([]);
@@ -202,23 +203,31 @@ export const RequestsView: React.FC<{ family: Family; members: FamilyMember[] }>
               <div className="grid-cols-2">
                 <div className="form-group">
                   <label className="form-label">Category</label>
-                  <select className="form-select" value={category} onChange={(e) => setCategory(e.target.value)}>
-                    <option value="Maintenance">Maintenance & Repair</option>
-                    <option value="Transport">Transport / School Run</option>
-                    <option value="Childcare">Childcare / Babysitting</option>
-                    <option value="Shopping">Shopping Assistance</option>
-                    <option value="RoleCorrection">Role Correction Request</option>
-                  </select>
+                  <LiquidSelect
+                    value={category}
+                    onChange={setCategory}
+                    options={[
+                      { value: "Maintenance", label: "Maintenance & Repair" },
+                      { value: "Transport", label: "Transport / School Run" },
+                      { value: "Childcare", label: "Childcare / Babysitting" },
+                      { value: "Shopping", label: "Shopping Assistance" },
+                      { value: "RoleCorrection", label: "Role Correction Request" },
+                    ]}
+                  />
                 </div>
 
                 <div className="form-group">
                   <label className="form-label">Priority</label>
-                  <select className="form-select" value={priority} onChange={(e) => setPriority(e.target.value as any)}>
-                    <option value="low">Low</option>
-                    <option value="normal">Normal</option>
-                    <option value="high">High</option>
-                    <option value="urgent">Urgent</option>
-                  </select>
+                  <LiquidSelect
+                    value={priority}
+                    onChange={(val) => setPriority(val as any)}
+                    options={[
+                      { value: "low", label: "Low" },
+                      { value: "normal", label: "Normal" },
+                      { value: "high", label: "High" },
+                      { value: "urgent", label: "Urgent" },
+                    ]}
+                  />
                 </div>
               </div>
 
@@ -236,18 +245,14 @@ export const RequestsView: React.FC<{ family: Family; members: FamilyMember[] }>
 
               <div className="form-group">
                 <label className="form-label">Assign To</label>
-                <select
-                  className="form-select"
+                <LiquidSelect
                   value={assignedToUserId}
-                  onChange={(e) => setAssignedToUserId(e.target.value)}
-                >
-                  <option value="">Open to Household</option>
-                  {members.map((m) => (
-                    <option key={m.user_id} value={m.user_id}>
-                      {m.name} ({m.role})
-                    </option>
-                  ))}
-                </select>
+                  onChange={setAssignedToUserId}
+                  options={[
+                    { value: "", label: "Open to Household" },
+                    ...members.map((m) => ({ value: String(m.user_id), label: `${m.name} (${m.role})` })),
+                  ]}
+                />
               </div>
 
               <div style={{ display: "flex", justifyContent: "flex-end", gap: 12, marginTop: 24 }}>

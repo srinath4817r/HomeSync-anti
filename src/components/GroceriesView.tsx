@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { api } from "../api/client";
 import { Family, GroceryItem } from "../types";
+import { LiquidSelect } from "./LiquidSelect";
 
 interface GroceriesProps {
   family: Family;
@@ -244,32 +245,40 @@ export const GroceriesView: React.FC<GroceriesProps> = ({ family }) => {
 
                 <div className="form-group">
                   <label className="form-label">Unit</label>
-                  <select className="form-select" value={unit} onChange={(e) => setUnit(e.target.value)}>
-                    <option value="pcs">pieces (pcs)</option>
-                    <option value="carton">carton</option>
-                    <option value="box">box</option>
-                    <option value="bottle">bottle</option>
-                    <option value="bag">bag</option>
-                    <option value="lbs">lbs</option>
-                    <option value="kg">kg</option>
-                    <option value="liters">liters</option>
-                  </select>
+                  <LiquidSelect
+                    value={unit}
+                    onChange={setUnit}
+                    options={[
+                      { value: "pcs", label: "pieces (pcs)" },
+                      { value: "carton", label: "carton" },
+                      { value: "box", label: "box" },
+                      { value: "bottle", label: "bottle" },
+                      { value: "bag", label: "bag" },
+                      { value: "lbs", label: "lbs" },
+                      { value: "kg", label: "kg" },
+                      { value: "liters", label: "liters" },
+                    ]}
+                  />
                 </div>
               </div>
 
               <div className="grid-cols-2">
                 <div className="form-group">
                   <label className="form-label">Category</label>
-                  <select className="form-select" value={category} onChange={(e) => setCategory(e.target.value)}>
-                    <option value="Produce">Produce / Fruits & Veggies</option>
-                    <option value="Dairy & Eggs">Dairy & Eggs</option>
-                    <option value="Bakery">Bakery</option>
-                    <option value="Meat & Seafood">Meat & Seafood</option>
-                    <option value="Pantry">Pantry & Dry Goods</option>
-                    <option value="Frozen">Frozen Foods</option>
-                    <option value="Household">Household & Cleaning</option>
-                    <option value="Personal Care">Personal Care</option>
-                  </select>
+                  <LiquidSelect
+                    value={category}
+                    onChange={setCategory}
+                    options={[
+                      { value: "Produce", label: "Produce / Fruits & Veggies" },
+                      { value: "Dairy & Eggs", label: "Dairy & Eggs" },
+                      { value: "Bakery", label: "Bakery" },
+                      { value: "Meat & Seafood", label: "Meat & Seafood" },
+                      { value: "Pantry", label: "Pantry & Dry Goods" },
+                      { value: "Frozen", label: "Frozen Foods" },
+                      { value: "Household", label: "Household & Cleaning" },
+                      { value: "Personal Care", label: "Personal Care" },
+                    ]}
+                  />
                 </div>
 
                 <div className="form-group">

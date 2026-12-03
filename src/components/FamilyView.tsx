@@ -13,6 +13,13 @@ import {
 } from "lucide-react";
 import { api } from "../api/client";
 import { Family, FamilyMember, Invitation, Role } from "../types";
+import { LiquidSelect } from "./LiquidSelect";
+import {
+  CharacterModelId,
+  MODEL_SELECT_OPTIONS,
+  getStoredMemberModel,
+  setStoredMemberModel,
+} from "../utils/characterModels";
 
 interface FamilyProps {
   family: Family;
@@ -26,6 +33,7 @@ export const FamilyView: React.FC<FamilyProps> = ({ family, currentUserId }) => 
   const [currentRole, setCurrentRole] = useState<string>("member");
   const [activeTab, setActiveTab] = useState<"members" | "invites" | "audit">("members");
   const [loading, setLoading] = useState(true);
+  const [modelVersion, setModelVersion] = useState(0);
 
   // Invite modal
   const [showInviteModal, setShowInviteModal] = useState(false);
@@ -208,22 +216,36 @@ export const FamilyView: React.FC<FamilyProps> = ({ family, currentUserId }) => 
                     </div>
                   </div>
 
-                  <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+                    {(isAdmin || isSelf) && (
+                      <div style={{ width: 195 }} key={`model-${m.user_id}-${modelVersion}`}>
+                        <LiquidSelect
+                          value={getStoredMemberModel(family.id, m.user_id, m.role, members.indexOf(m)).id}
+                          onChange={(val) => {
+                            setStoredMemberModel(family.id, m.user_id, val as CharacterModelId);
+                            setModelVersion((v) => v + 1);
+                          }}
+                          options={MODEL_SELECT_OPTIONS}
+                        />
+                      </div>
+                    )}
+
                     {isAdmin && !isSelf && !isPrimaryAdmin ? (
-                      <select
-                        className="form-select"
-                        style={{ padding: "4px 8px", fontSize: "0.82rem", width: 140 }}
-                        value={m.role}
-                        onChange={(e) => handleRoleChange(m.user_id, e.target.value)}
-                      >
-                        <option value="admin">Administrator</option>
-                        <option value="parent">Parent/Guardian</option>
-                        <option value="spouse">Spouse/Partner</option>
-                        <option value="senior">Senior Member</option>
-                        <option value="child">Child</option>
-                        <option value="caregiver">Caregiver</option>
-                        <option value="member">General Member</option>
-                      </select>
+                      <div style={{ width: 155 }}>
+                        <LiquidSelect
+                          value={m.role}
+                          onChange={(val) => handleRoleChange(m.user_id, val)}
+                          options={[
+                            { value: "admin", label: "Administrator" },
+                            { value: "parent", label: "Parent/Guardian" },
+                            { value: "spouse", label: "Spouse/Partner" },
+                            { value: "senior", label: "Senior Member" },
+                            { value: "child", label: "Child" },
+                            { value: "caregiver", label: "Caregiver" },
+                            { value: "member", label: "General Member" },
+                          ]}
+                        />
+                      </div>
                     ) : (
                       <span
                         style={{
@@ -388,19 +410,19 @@ export const FamilyView: React.FC<FamilyProps> = ({ family, currentUserId }) => 
               <form onSubmit={handleCreateInvite}>
                 <div className="form-group">
                   <label className="form-label">Granted Role</label>
-                  <select
-                    className="form-select"
+                  <LiquidSelect
                     value={inviteRole}
-                    onChange={(e) => setInviteRole(e.target.value as Role)}
-                  >
-                    <option value="member">General Member</option>
-                    <option value="parent">Parent / Guardian</option>
-                    <option value="spouse">Spouse / Partner</option>
-                    <option value="senior">Senior Member</option>
-                    <option value="child">Child</option>
-                    <option value="caregiver">Caregiver</option>
-                    <option value="admin">Administrator</option>
-                  </select>
+                    onChange={(val) => setInviteRole(val as Role)}
+                    options={[
+                      { value: "member", label: "General Member" },
+                      { value: "parent", label: "Parent / Guardian" },
+                      { value: "spouse", label: "Spouse / Partner" },
+                      { value: "senior", label: "Senior Member" },
+                      { value: "child", label: "Child" },
+                      { value: "caregiver", label: "Caregiver" },
+                      { value: "admin", label: "Administrator" },
+                    ]}
+                  />
                 </div>
 
                 <div className="grid-cols-2">

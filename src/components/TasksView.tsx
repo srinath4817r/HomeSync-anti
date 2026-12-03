@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { api } from "../api/client";
 import { Family, Task, FamilyMember } from "../types";
+import { LiquidSelect } from "./LiquidSelect";
 
 interface TasksProps {
   family: Family;
@@ -266,28 +267,32 @@ export const TasksView: React.FC<TasksProps> = ({ family, members }) => {
               <div className="grid-cols-2">
                 <div className="form-group">
                   <label className="form-label">Category</label>
-                  <select className="form-select" value={category} onChange={(e) => setCategory(e.target.value)}>
-                    <option value="General">General</option>
-                    <option value="Cleaning">Cleaning</option>
-                    <option value="Maintenance">Maintenance</option>
-                    <option value="Errands">Errands</option>
-                    <option value="Pets">Pets</option>
-                    <option value="Yardwork">Yardwork</option>
-                  </select>
+                  <LiquidSelect
+                    value={category}
+                    onChange={setCategory}
+                    options={[
+                      { value: "General", label: "General" },
+                      { value: "Cleaning", label: "Cleaning" },
+                      { value: "Maintenance", label: "Maintenance" },
+                      { value: "Errands", label: "Errands" },
+                      { value: "Pets", label: "Pets" },
+                      { value: "Yardwork", label: "Yardwork" },
+                    ]}
+                  />
                 </div>
 
                 <div className="form-group">
                   <label className="form-label">Priority</label>
-                  <select
-                    className="form-select"
+                  <LiquidSelect
                     value={priority}
-                    onChange={(e) => setPriority(e.target.value as any)}
-                  >
-                    <option value="low">Low</option>
-                    <option value="medium">Medium</option>
-                    <option value="high">High</option>
-                    <option value="urgent">Urgent</option>
-                  </select>
+                    onChange={(val) => setPriority(val as any)}
+                    options={[
+                      { value: "low", label: "Low" },
+                      { value: "medium", label: "Medium" },
+                      { value: "high", label: "High" },
+                      { value: "urgent", label: "Urgent" },
+                    ]}
+                  />
                 </div>
               </div>
 
@@ -304,18 +309,14 @@ export const TasksView: React.FC<TasksProps> = ({ family, members }) => {
 
                 <div className="form-group">
                   <label className="form-label">Assign To</label>
-                  <select
-                    className="form-select"
+                  <LiquidSelect
                     value={assignedToUserId}
-                    onChange={(e) => setAssignedToUserId(e.target.value)}
-                  >
-                    <option value="">Anyone (Unassigned)</option>
-                    {members.map((m) => (
-                      <option key={m.user_id} value={m.user_id}>
-                        {m.name} ({m.role})
-                      </option>
-                    ))}
-                  </select>
+                    onChange={setAssignedToUserId}
+                    options={[
+                      { value: "", label: "Anyone (Unassigned)" },
+                      ...members.map((m) => ({ value: String(m.user_id), label: `${m.name} (${m.role})` })),
+                    ]}
+                  />
                 </div>
               </div>
 

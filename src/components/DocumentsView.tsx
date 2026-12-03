@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { FileText, Plus, Trash2, Download, Clock } from "lucide-react";
 import { api } from "../api/client";
 import { Family, HouseholdDocument } from "../types";
+import { LiquidSelect } from "./LiquidSelect";
 
 export const DocumentsView: React.FC<{ family: Family }> = ({ family }) => {
   const [documents, setDocuments] = useState<HouseholdDocument[]>([]);
@@ -163,14 +164,18 @@ export const DocumentsView: React.FC<{ family: Family }> = ({ family }) => {
 
               <div className="form-group">
                 <label className="form-label">Category</label>
-                <select className="form-select" value={documentType} onChange={(e) => setDocumentType(e.target.value)}>
-                  <option value="Insurance">Insurance</option>
-                  <option value="Medical">Medical / Health Records</option>
-                  <option value="Property">Property / Lease / Deed</option>
-                  <option value="Receipts">Receipts & Warranties</option>
-                  <option value="Identity">Identity / Passports</option>
-                  <option value="General">General</option>
-                </select>
+                <LiquidSelect
+                  value={documentType}
+                  onChange={setDocumentType}
+                  options={[
+                    { value: "Insurance", label: "Insurance" },
+                    { value: "Medical", label: "Medical / Health Records" },
+                    { value: "Property", label: "Property / Lease / Deed" },
+                    { value: "Receipts", label: "Receipts & Warranties" },
+                    { value: "Identity", label: "Identity / Passports" },
+                    { value: "General", label: "General" },
+                  ]}
+                />
               </div>
 
               <div className="form-group">

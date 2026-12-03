@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { api } from "../api/client";
 import { Family, CalendarEvent, FamilyMember } from "../types";
+import { LiquidSelect } from "./LiquidSelect";
 
 interface CalendarProps {
   family: Family;
@@ -334,48 +335,44 @@ export const CalendarView: React.FC<CalendarProps> = ({ family, members }) => {
 
                 <div className="form-group">
                   <label className="form-label">Priority</label>
-                  <select
-                    className="form-select"
+                  <LiquidSelect
                     value={priority}
-                    onChange={(e) => setPriority(e.target.value as any)}
-                  >
-                    <option value="low">Low</option>
-                    <option value="normal">Normal</option>
-                    <option value="high">High</option>
-                    <option value="urgent">Urgent</option>
-                  </select>
+                    onChange={(val) => setPriority(val as any)}
+                    options={[
+                      { value: "low", label: "Low" },
+                      { value: "normal", label: "Normal" },
+                      { value: "high", label: "High" },
+                      { value: "urgent", label: "Urgent" },
+                    ]}
+                  />
                 </div>
               </div>
 
               <div className="grid-cols-2">
                 <div className="form-group">
                   <label className="form-label">Recurrence</label>
-                  <select
-                    className="form-select"
+                  <LiquidSelect
                     value={recurrenceRule}
-                    onChange={(e) => setRecurrenceRule(e.target.value)}
-                  >
-                    <option value="none">Does not repeat</option>
-                    <option value="daily">Daily</option>
-                    <option value="weekly">Weekly</option>
-                    <option value="monthly">Monthly</option>
-                  </select>
+                    onChange={setRecurrenceRule}
+                    options={[
+                      { value: "none", label: "Does not repeat" },
+                      { value: "daily", label: "Daily" },
+                      { value: "weekly", label: "Weekly" },
+                      { value: "monthly", label: "Monthly" },
+                    ]}
+                  />
                 </div>
 
                 <div className="form-group">
                   <label className="form-label">Assigned Member</label>
-                  <select
-                    className="form-select"
+                  <LiquidSelect
                     value={assignedToUserId}
-                    onChange={(e) => setAssignedToUserId(e.target.value)}
-                  >
-                    <option value="">Whole Family</option>
-                    {members.map((m) => (
-                      <option key={m.user_id} value={m.user_id}>
-                        {m.name}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={setAssignedToUserId}
+                    options={[
+                      { value: "", label: "Whole Family" },
+                      ...members.map((m) => ({ value: String(m.user_id), label: m.name })),
+                    ]}
+                  />
                 </div>
               </div>
 
