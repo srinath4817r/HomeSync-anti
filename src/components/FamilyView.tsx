@@ -16,7 +16,7 @@ import { Family, FamilyMember, Invitation, Role } from "../types";
 import { LiquidSelect } from "./LiquidSelect";
 import {
   CharacterModelId,
-  MODEL_SELECT_OPTIONS,
+  getMemberModelOptions,
   getStoredMemberModel,
   setStoredMemberModel,
 } from "../utils/characterModels";
@@ -218,14 +218,15 @@ export const FamilyView: React.FC<FamilyProps> = ({ family, currentUserId }) => 
 
                   <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
                     {(isAdmin || isSelf) && (
-                      <div style={{ width: 195 }} key={`model-${m.user_id}-${modelVersion}`}>
+                      <div style={{ width: 220 }} key={`model-${m.user_id}-${modelVersion}`}>
                         <LiquidSelect
                           value={getStoredMemberModel(family.id, m.user_id, m.role, members.indexOf(m)).id}
                           onChange={(val) => {
+                            if (!val) return;
                             setStoredMemberModel(family.id, m.user_id, val as CharacterModelId);
                             setModelVersion((v) => v + 1);
                           }}
-                          options={MODEL_SELECT_OPTIONS}
+                          options={getMemberModelOptions(family.id, m.user_id, members)}
                         />
                       </div>
                     )}

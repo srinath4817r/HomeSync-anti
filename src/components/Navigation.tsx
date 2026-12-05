@@ -81,14 +81,14 @@ export const Navigation: React.FC<NavigationProps> = ({
               <path d="M12 2.5V12M12 12L20.5 7.25M12 12L3.5 7.25M12 12V21.5" stroke="url(#hsPrismB)" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
               <defs>
                 <linearGradient id="hsPrismA" x1="3.5" y1="2.5" x2="20.5" y2="21.5" gradientUnits="userSpaceOnUse">
-                  <stop stopColor="#60A5FA" />
-                  <stop offset="0.5" stopColor="#A78BFA" />
-                  <stop offset="1" stopColor="#F59E0B" />
+                  <stop stopColor="#F2D8A7" />
+                  <stop offset="0.5" stopColor="#D4AF72" />
+                  <stop offset="1" stopColor="#9A7034" />
                 </linearGradient>
                 <linearGradient id="hsPrismB" x1="3.5" y1="2.5" x2="20.5" y2="21.5" gradientUnits="userSpaceOnUse">
-                  <stop stopColor="#3B82F6" />
-                  <stop offset="0.55" stopColor="#8B5CF6" />
-                  <stop offset="1" stopColor="#EA580C" />
+                  <stop stopColor="#E6C78D" />
+                  <stop offset="0.55" stopColor="#C19453" />
+                  <stop offset="1" stopColor="#8A6128" />
                 </linearGradient>
               </defs>
             </svg>

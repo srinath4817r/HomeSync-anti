@@ -1,4 +1,27 @@
 const BASE_URL = "/api";
+const SESSION_TOKEN_KEY = "homesync_session_token";
+
+export function saveSessionToken(token?: string | null) {
+  try {
+    if (token) {
+      localStorage.setItem(SESSION_TOKEN_KEY, token);
+    }
+  } catch {}
+}
+
+export function clearSessionToken() {
+  try {
+    localStorage.removeItem(SESSION_TOKEN_KEY);
+  } catch {}
+}
+
+export function getSessionToken(): string | null {
+  try {
+    return localStorage.getItem(SESSION_TOKEN_KEY);
+  } catch {
+    return null;
+  }
+}
 
 async function request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
   const url = `${BASE_URL}${endpoint}`;
@@ -8,6 +31,11 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
     headers.set("Content-Type", "application/json");
   }
 
+  const storedToken = getSessionToken();
+  if (storedToken && !headers.has("x-session-token")) {
+    headers.set("x-session-token", storedToken);
+  }
+
   const res = await fetch(url, {
     ...options,
     headers,
@@ -15,6 +43,9 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
   });
 
   if (!res.ok) {
+    if (res.status === 401 && endpoint !== "/auth/google" && endpoint !== "/auth/dev-login") {
+      clearSessionToken();
+    }
     let errorMsg = `Request failed (${res.status})`;
     try {
       const errorJson = await res.json();
@@ -32,11 +63,25 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
 
 export const api = {
   // Auth
-  getAuthConfig: () => request<{ googleConfigured: boolean; googleClientId: string | null; environment: string }>("/auth/config"),
-  loginGoogle: (credential: string) => request<{ user: any; token: string }>("/auth/google", { method: "POST", body: JSON.stringify({ credential }) }),
-  devLogin: (email: string, name?: string) => request<{ user: any; token: string }>("/auth/dev-login", { method: "POST", body: JSON.stringify({ email, name }) }),
+  getAuthConfig: () => request<{ googleConfigured: boolean; googleClientId: string | null; environment: string; persistentDatabase?: boolean; dbEngine?: string }>("/auth/config"),
+  loginGoogle: async (credential: string) => {
+    const res = await request<{ user: any; token: string }>("/auth/google", { method: "POST", body: JSON.stringify({ credential }) });
+    saveSessionToken(res.token);
+    return res;
+  },
+  devLogin: async (email: string, name?: string) => {
+    const res = await request<{ user: any; token: string }>("/auth/dev-login", { method: "POST", body: JSON.stringify({ email, name }) });
+    saveSessionToken(res.token);
+    return res;
+  },
   getMe: () => request<{ user: any; families: any[] }>("/auth/me"),
-  logout: () => request<{ message: string }>("/auth/logout", { method: "POST" }),
+  logout: async () => {
+    try {
+      return await request<{ message: string }>("/auth/logout", { method: "POST" });
+    } finally {
+      clearSessionToken();
+    }
+  },
   updateProfile: (name: string, avatar_url?: string) => request<{ user: any }>("/auth/profile", { method: "PATCH", body: JSON.stringify({ name, avatar_url }) }),
 
   // Families

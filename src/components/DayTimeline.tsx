@@ -146,8 +146,8 @@ export const DayTimeline: React.FC<DayTimelineProps> = ({
               height: 14,
               borderRadius: "50%",
               background: "var(--accent)",
-              border: "3px solid var(--surface-card)",
-              boxShadow: "0 2px 8px rgba(224, 90, 71, 0.4)",
+              border: "3px solid var(--page-bg)",
+              boxShadow: "0 2px 10px var(--accent-border)",
             }}
           />
         </div>

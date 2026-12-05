@@ -16,6 +16,7 @@
     "test": "tsx tests/runAllTests.ts"
   },
   "dependencies": {
+    "@neondatabase/serverless": "^1.2.2",
     "@types/three": "^0.187.0",
     "better-sqlite3": "^13.0.3",
     "concurrently": "^10.0.6",

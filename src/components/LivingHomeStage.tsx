@@ -18,9 +18,9 @@ import { api } from "../api/client";
 import {
   CHARACTER_MODELS,
   CharacterModelId,
-  MODEL_SELECT_OPTIONS,
   buildArchitecturalHome,
   buildRealisticCharacter,
+  getMemberModelOptions,
   getStoredMemberModel,
   setStoredMemberModel,
 } from "../utils/characterModels";
@@ -39,17 +39,6 @@ interface LivingHomeProps {
 
 const INDIA_DEFAULT_LAT = 28.6139;
 const INDIA_DEFAULT_LNG = 77.2090;
-
-const COMPANION_SLOTS: FamilyMember[] = [
-  { membership_id: -1, user_id: -1, name: "Alex", email: "", avatar_url: null, role: "parent", status: "active", joined_at: "" },
-  { membership_id: -2, user_id: -2, name: "Sarah", email: "", avatar_url: null, role: "spouse", status: "active", joined_at: "" },
-  { membership_id: -3, user_id: -3, name: "Maya", email: "", avatar_url: null, role: "child", status: "active", joined_at: "" },
-  { membership_id: -4, user_id: -4, name: "Grandma", email: "", avatar_url: null, role: "senior", status: "active", joined_at: "" },
-  { membership_id: -5, user_id: -5, name: "Rohan", email: "", avatar_url: null, role: "member", status: "active", joined_at: "" },
-  { membership_id: -6, user_id: -6, name: "Ananya", email: "", avatar_url: null, role: "caregiver", status: "active", joined_at: "" },
-  { membership_id: -7, user_id: -7, name: "Leo", email: "", avatar_url: null, role: "child", status: "active", joined_at: "" },
-  { membership_id: -8, user_id: -8, name: "Grandpa", email: "", avatar_url: null, role: "senior", status: "active", joined_at: "" },
-];
 
 // Micro-offsets around residence so members at home stand visibly around the 3D House without overlapping
 const HOME_RING_OFFSETS: [number, number][] = [
@@ -92,21 +81,9 @@ export const LivingHomeStage: React.FC<LivingHomeProps> = ({
   const homeLat = family.home_latitude || liveGps?.lat || INDIA_DEFAULT_LAT;
   const homeLng = family.home_longitude || liveGps?.lng || INDIA_DEFAULT_LNG;
 
-  // Deduplicated family members (automatically supports 4 default slots and up to 8 household members)
+  // Render strictly the real household members created/joined (1 member = 1 character, up to 8 members)
   const displayMembers: FamilyMember[] = useMemo(() => {
-    const targetCount = Math.max(4, Math.min(members.length, 8));
-    const base = [...members].slice(0, 8);
-    const usedFirstNames = new Set(base.map((m) => m.name.split(" ")[0].toLowerCase()));
-
-    for (const comp of COMPANION_SLOTS) {
-      if (base.length >= targetCount) break;
-      const compFirst = comp.name.split(" ")[0].toLowerCase();
-      if (!usedFirstNames.has(compFirst)) {
-        base.push(comp);
-        usedFirstNames.add(compFirst);
-      }
-    }
-    return base;
+    return members.slice(0, 8);
   }, [members]);
 
   const getMemberGeoAndStatus = (m: FamilyMember, idx: number) => {
@@ -971,10 +948,11 @@ export const LivingHomeStage: React.FC<LivingHomeProps> = ({
               <LiquidSelect
                 value={modelPreset.id}
                 onChange={(val) => {
+                  if (!val || val === modelPreset.id) return;
                   setStoredMemberModel(family.id, selectedMember.user_id, val as CharacterModelId);
                   setModelTick((t) => t + 1);
                 }}
-                options={MODEL_SELECT_OPTIONS}
+                options={getMemberModelOptions(family.id, selectedMember.user_id, displayMembers)}
               />
             </div>
 

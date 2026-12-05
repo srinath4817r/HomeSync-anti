@@ -152,7 +152,35 @@ export const CHARACTER_MODELS: CharacterModelPreset[] = [
 export const MODEL_SELECT_OPTIONS = CHARACTER_MODELS.map((m) => ({
   value: m.id,
   label: m.label,
+  imageUrl: m.imageUrl,
 }));
+
+export function getMemberModelOptions(
+  familyId: number,
+  targetUserId: number,
+  members: Array<{ user_id: number; name: string; role?: string }>
+) {
+  const claimedByOther = new Map<CharacterModelId, string>();
+  members.forEach((m, idx) => {
+    if (m.user_id !== targetUserId) {
+      const used = getStoredMemberModel(familyId, m.user_id, m.role, idx).id;
+      if (!claimedByOther.has(used)) {
+        claimedByOther.set(used, m.name.split(" ")[0]);
+      }
+    }
+  });
+
+  return CHARACTER_MODELS.map((m) => {
+    const owner = claimedByOther.get(m.id);
+    return {
+      value: m.id,
+      label: m.label,
+      imageUrl: m.imageUrl,
+      disabled: Boolean(owner),
+      badge: owner ? `Selected by ${owner}` : undefined,
+    };
+  });
+}
 
 export function getStoredMemberModel(
   familyId: number,

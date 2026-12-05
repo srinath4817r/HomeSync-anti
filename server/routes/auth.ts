@@ -1,7 +1,7 @@
-import { Router, Response } from "express";
+import { Router, Request, Response } from "express";
 import { OAuth2Client } from "google-auth-library";
 import dotenv from "dotenv";
-import db, { logAudit } from "../db/database.js";
+import db, { isPersistentStorageActive, isPostgresEnabled, logAudit } from "../db/database.js";
 import {
   authenticate,
   createSession,
@@ -26,23 +26,29 @@ function getGoogleAuth() {
   };
 }
 
-function setSessionCookie(res: Response, token: string) {
-  const isSecure = process.env.COOKIE_SECURE === "true" || process.env.NODE_ENV === "production";
+function setSessionCookie(req: Request, res: Response, token: string) {
+  const isHttps =
+    req.secure ||
+    req.headers["x-forwarded-proto"] === "https" ||
+    process.env.COOKIE_SECURE === "true";
   res.cookie(SESSION_COOKIE_NAME, token, {
     httpOnly: true,
-    secure: isSecure,
+    secure: Boolean(isHttps),
     sameSite: (process.env.COOKIE_SAME_SITE as "lax" | "strict" | "none") || "lax",
+    path: "/",
     maxAge: 30 * 24 * 60 * 60 * 1000, // 30 days
   });
 }
 
-// Check auth configuration status
+// Check auth & database persistence status
 router.get("/config", (_req, res) => {
   const auth = getGoogleAuth();
   res.json({
     googleConfigured: Boolean(auth),
     googleClientId: auth ? auth.clientId : null,
     environment: process.env.NODE_ENV || "development",
+    persistentDatabase: isPersistentStorageActive(),
+    dbEngine: isPostgresEnabled() ? "postgres" : "sqlite",
   });
 });
 
@@ -78,27 +84,30 @@ router.post("/google", async (req, res) => {
     const googleId = payload.sub;
     const avatarUrl = payload.picture || null;
 
-    let user = db.prepare("SELECT * FROM users WHERE google_id = ? OR email = ?").get(googleId, email) as any;
+    let user = (await db.prepare("SELECT * FROM users WHERE google_id = ? OR email = ?").get(googleId, email)) as any;
 
     if (!user) {
       const insert = db.prepare(`
         INSERT INTO users (google_id, email, name, avatar_url)
         VALUES (?, ?, ?, ?)
       `);
-      const result = insert.run(googleId, email, name, avatarUrl);
-      user = db.prepare("SELECT * FROM users WHERE id = ?").get(result.lastInsertRowid) as any;
-      logAudit(null, user.id, "USER_REGISTERED_GOOGLE", "user", user.id, { email, name });
+      const result = await insert.run(googleId, email, name, avatarUrl);
+      user = (await db.prepare("SELECT * FROM users WHERE id = ?").get(result.lastInsertRowid)) as any;
+      await logAudit(null, user.id, "USER_REGISTERED_GOOGLE", "user", user.id, { email, name });
     } else {
-      db.prepare(`
-        UPDATE users
-        SET name = ?, avatar_url = COALESCE(?, avatar_url), google_id = COALESCE(?, google_id), updated_at = CURRENT_TIMESTAMP
-        WHERE id = ?
-      `).run(name, avatarUrl, googleId, user.id);
-      logAudit(null, user.id, "USER_LOGIN_GOOGLE", "user", user.id, { email });
+      await db
+        .prepare(`
+          UPDATE users
+          SET name = ?, avatar_url = COALESCE(?, avatar_url), google_id = COALESCE(?, google_id), updated_at = CURRENT_TIMESTAMP
+          WHERE id = ?
+        `)
+        .run(name, avatarUrl, googleId, user.id);
+      user = (await db.prepare("SELECT * FROM users WHERE id = ?").get(user.id)) as any;
+      await logAudit(null, user.id, "USER_LOGIN_GOOGLE", "user", user.id, { email });
     }
 
-    const sessionToken = createSession(user.id);
-    setSessionCookie(res, sessionToken);
+    const sessionToken = await createSession(user.id);
+    setSessionCookie(req, res, sessionToken);
 
     return res.json({
       user: {
@@ -116,7 +125,7 @@ router.post("/google", async (req, res) => {
 });
 
 // Development / Testing login endpoint (strictly disabled in production)
-router.post("/dev-login", (req, res) => {
+router.post("/dev-login", async (req, res) => {
   if (process.env.NODE_ENV === "production") {
     return res.status(403).json({ error: "Dev login is disabled in production." });
   }
@@ -129,20 +138,21 @@ router.post("/dev-login", (req, res) => {
   const cleanEmail = email.trim().toLowerCase();
   const displayName = (name && typeof name === "string" ? name.trim() : "") || cleanEmail.split("@")[0];
 
-  let user = db.prepare("SELECT * FROM users WHERE email = ?").get(cleanEmail) as any;
+  let user = (await db.prepare("SELECT * FROM users WHERE email = ?").get(cleanEmail)) as any;
 
   if (!user) {
-    const insert = db.prepare(`
-      INSERT INTO users (email, name, avatar_url)
-      VALUES (?, ?, ?)
-    `);
-    const result = insert.run(cleanEmail, displayName, null);
-    user = db.prepare("SELECT * FROM users WHERE id = ?").get(result.lastInsertRowid) as any;
-    logAudit(null, user.id, "USER_REGISTERED_DEV", "user", user.id, { email: cleanEmail });
+    const result = await db
+      .prepare(`
+        INSERT INTO users (email, name, avatar_url)
+        VALUES (?, ?, ?)
+      `)
+      .run(cleanEmail, displayName, null);
+    user = (await db.prepare("SELECT * FROM users WHERE id = ?").get(result.lastInsertRowid)) as any;
+    await logAudit(null, user.id, "USER_REGISTERED_DEV", "user", user.id, { email: cleanEmail });
   }
 
-  const sessionToken = createSession(user.id);
-  setSessionCookie(res, sessionToken);
+  const sessionToken = await createSession(user.id);
+  setSessionCookie(req, res, sessionToken);
 
   return res.json({
     user: {
@@ -156,18 +166,21 @@ router.post("/dev-login", (req, res) => {
 });
 
 // Current authenticated user profile and memberships
-router.get("/me", authenticate, (req: AuthenticatedRequest, res) => {
+router.get("/me", authenticate, async (req: AuthenticatedRequest, res) => {
   const user = req.user!;
 
-  const families = db.prepare(`
-    SELECT f.id, f.name, f.description, f.photo_url, f.capacity, f.home_address,
-           fm.role, fm.status, fm.joined_at,
-           (SELECT count(1) FROM family_memberships WHERE family_id = f.id AND status = 'active') as member_count
-    FROM family_memberships fm
-    JOIN families f ON f.id = fm.family_id
-    WHERE fm.user_id = ?
-    ORDER BY fm.joined_at ASC
-  `).all(user.id);
+  const families = await db
+    .prepare(`
+      SELECT f.id, f.name, f.description, f.photo_url, f.capacity, f.home_address,
+             f.home_latitude, f.home_longitude,
+             fm.role, fm.status, fm.joined_at,
+             (SELECT count(1) FROM family_memberships WHERE family_id = f.id AND status = 'active') as member_count
+      FROM family_memberships fm
+      JOIN families f ON f.id = fm.family_id
+      WHERE fm.user_id = ?
+      ORDER BY fm.joined_at ASC
+    `)
+    .all(user.id);
 
   res.json({
     user,
@@ -176,39 +189,40 @@ router.get("/me", authenticate, (req: AuthenticatedRequest, res) => {
 });
 
 // Logout and session invalidation
-router.post("/logout", (req: AuthenticatedRequest, res) => {
+router.post("/logout", async (req: AuthenticatedRequest, res) => {
   const token = req.cookies?.[SESSION_COOKIE_NAME] || req.headers["x-session-token"];
   if (token && typeof token === "string") {
-    revokeSession(token);
+    await revokeSession(token);
   }
-  res.clearCookie(SESSION_COOKIE_NAME);
+  res.clearCookie(SESSION_COOKIE_NAME, { path: "/" });
   res.json({ message: "Successfully signed out." });
 });
 
 // Update Profile
-router.patch("/profile", authenticate, (req: AuthenticatedRequest, res) => {
+router.patch("/profile", authenticate, async (req: AuthenticatedRequest, res) => {
   const { name, avatar_url } = req.body;
   if (!name || typeof name !== "string" || name.trim().length === 0) {
     return res.status(400).json({ error: "Name is required." });
   }
 
-  db.prepare(`
-    UPDATE users
-    SET name = ?, avatar_url = ?, updated_at = CURRENT_TIMESTAMP
-    WHERE id = ?
-  `).run(name.trim(), avatar_url || null, req.user!.id);
+  await db
+    .prepare(`
+      UPDATE users
+      SET name = ?, avatar_url = ?, updated_at = CURRENT_TIMESTAMP
+      WHERE id = ?
+    `)
+    .run(name.trim(), avatar_url || null, req.user!.id);
 
-  const updated = db.prepare("SELECT id, email, name, avatar_url FROM users WHERE id = ?").get(req.user!.id);
+  const updated = await db.prepare("SELECT id, email, name, avatar_url FROM users WHERE id = ?").get(req.user!.id);
   res.json({ user: updated });
 });
 
 // Delete account & export data
-router.delete("/account", authenticate, (req: AuthenticatedRequest, res) => {
+router.delete("/account", authenticate, async (req: AuthenticatedRequest, res) => {
   const userId = req.user!.id;
-  
-  // Clean up sessions and user cascade
-  db.prepare("DELETE FROM users WHERE id = ?").run(userId);
-  res.clearCookie(SESSION_COOKIE_NAME);
+
+  await db.prepare("DELETE FROM users WHERE id = ?").run(userId);
+  res.clearCookie(SESSION_COOKIE_NAME, { path: "/" });
 
   res.json({ message: "Account and associated data deleted successfully." });
 });

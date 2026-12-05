@@ -5,7 +5,7 @@
       "src": "server/index.ts",
       "use": "@vercel/node",
       "config": {
-        "includeFiles": ["server/db/schema.sql"]
+        "includeFiles": ["server/db/schema.sql", "server/db/schema.pg.sql"]
       }
     },
     {

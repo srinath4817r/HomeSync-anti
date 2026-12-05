@@ -341,9 +341,9 @@ export const DashboardView: React.FC<DashboardProps> = ({
                 <svg width="88" height="88" viewBox="0 0 88 88" style={{ transform: "rotate(-90deg)" }}>
                   <defs>
                     <linearGradient id="medLiquidGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                      <stop offset="0%" stopColor="#93C5FD" />
-                      <stop offset="50%" stopColor="#A78BFA" />
-                      <stop offset="100%" stopColor="#F0ABFC" />
+                      <stop offset="0%" stopColor="#F2D8A7" />
+                      <stop offset="50%" stopColor="#CFA461" />
+                      <stop offset="100%" stopColor="#9A7034" />
                     </linearGradient>
                   </defs>
                   <circle

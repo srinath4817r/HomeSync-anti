@@ -4,6 +4,7 @@ import cookieParser from "cookie-parser";
 import path from "path";
 import fs from "fs";
 import dotenv from "dotenv";
+import { isPersistentStorageActive, isPostgresEnabled } from "./db/database.js";
 import { startReminderScheduler } from "./services/reminderScheduler.js";
 
 // Import all routes
@@ -66,6 +67,8 @@ app.get("/api/health", (_req, res) => {
     status: "ok",
     app: "HomeSync API",
     version: "2.0.0",
+    dbEngine: isPostgresEnabled() ? "postgres" : "sqlite",
+    persistentDatabase: isPersistentStorageActive(),
     timestamp: new Date().toISOString(),
   });
 });

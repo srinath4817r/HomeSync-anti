@@ -26,32 +26,31 @@ interface HouseholdSnapshot {
   members: any[];
 }
 
-function runHouseholdEngineFallback(
+async function runHouseholdEngineFallback(
   familyId: number,
   userId: number,
   userName: string,
   message: string,
   snapshot: HouseholdSnapshot
-): { reply: string; action: any } {
+): Promise<{ reply: string; action: any }> {
   const q = message.toLowerCase();
 
-  // Direct action: Add grocery item(s)
-  if (q.includes("grocer") || q.includes("add ") && (q.includes("milk") || q.includes("bread") || q.includes("egg") || q.includes("list"))) {
+  if (q.includes("grocer") || (q.includes("add ") && (q.includes("milk") || q.includes("bread") || q.includes("egg") || q.includes("list")))) {
     const cleaned = message
       .replace(/^(please\s+)?(add|put|buy)\s+/i, "")
       .replace(/\s+(to|on|in)\s+(the\s+)?(grocery|shopping)\s+list.*$/i, "")
       .trim();
 
     const itemName = cleaned && cleaned.length < 40 && !q.includes("groceries to list") ? cleaned : "Fresh Milk & Produce";
-    const list = db.prepare("SELECT id FROM grocery_lists WHERE family_id = ? LIMIT 1").get(familyId) as any;
+    const list = (await db.prepare("SELECT id FROM grocery_lists WHERE family_id = ? LIMIT 1").get(familyId)) as any;
     if (list) {
-      const ins = db
+      const ins = await db
         .prepare(
           `INSERT INTO grocery_items (list_id, family_id, creator_user_id, name, quantity, unit, category, checked)
            VALUES (?, ?, ?, ?, 1, 'pcs', 'Produce', 0)`
         )
         .run(list.id, familyId, userId, itemName);
-      logAudit(familyId, userId, "AI_ACTION_GROCERY_ADDED", "grocery_item", Number(ins.lastInsertRowid), { name: itemName });
+      await logAudit(familyId, userId, "AI_ACTION_GROCERY_ADDED", "grocery_item", Number(ins.lastInsertRowid), { name: itemName });
       return {
         reply: `Added **${itemName}** to your Shared Groceries list. You now have ${snapshot.unpurchasedGroceries.length + 1} pending items to pick up.`,
         action: { type: "add_grocery", id: ins.lastInsertRowid, name: itemName },
@@ -59,26 +58,24 @@ function runHouseholdEngineFallback(
     }
   }
 
-  // Direct action: Create chore / task
   if (q.includes("chore") || q.includes("task") || q.includes("remind me to")) {
     const isGenericSample = q.includes("create saturday chore");
     const taskTitle = isGenericSample
       ? "Saturday Family Room & Kitchen Tidy"
       : message.replace(/^(create|add|schedule|make)\s+(a\s+)?/i, "").trim() || "Household Check-in";
-    const ins = db
+    const ins = await db
       .prepare(
         `INSERT INTO tasks (family_id, creator_user_id, title, priority, category, status)
          VALUES (?, ?, ?, 'medium', 'Household', 'pending')`
       )
       .run(familyId, userId, taskTitle);
-    logAudit(familyId, userId, "AI_ACTION_TASK_ADDED", "task", Number(ins.lastInsertRowid), { title: taskTitle });
+    await logAudit(familyId, userId, "AI_ACTION_TASK_ADDED", "task", Number(ins.lastInsertRowid), { title: taskTitle });
     return {
       reply: `Created task **"${taskTitle}"** in Chores & Tasks (${snapshot.pendingTasks.length + 1} pending total).`,
       action: { type: "add_task", id: ins.lastInsertRowid, title: taskTitle },
     };
   }
 
-  // Medicine schedule query
   if (q.includes("med") || q.includes("care") || q.includes("pill") || q.includes("dose")) {
     if (snapshot.carePlans.length === 0) {
       return {
@@ -95,7 +92,6 @@ function runHouseholdEngineFallback(
     };
   }
 
-  // Bills query
   if (q.includes("bill") || q.includes("finance") || q.includes("pay")) {
     if (snapshot.unpaidBills.length === 0) {
       return { reply: "All household bills are currently settled with $0 unpaid.", action: null };
@@ -107,7 +103,6 @@ function runHouseholdEngineFallback(
     };
   }
 
-  // Default: Summarize Day / Household Overview
   const parts: string[] = [
     `Hi **${userName}**, here is your live household summary:`,
     `• **Members Synced:** ${snapshot.members.length} active member(s)`,
@@ -140,47 +135,61 @@ router.post("/:familyId/assist", authenticate, requireFamilyMember, async (req: 
     return res.status(400).json({ error: "Message prompt is required." });
   }
 
+  const todayPrefix = `${new Date().toISOString().split("T")[0]}%`;
+
   try {
-    const todayEvents = db.prepare(`
-      SELECT id, title, starts_at, location_name
-      FROM calendar_events
-      WHERE family_id = ? AND date(starts_at) = date('now')
-        AND (visibility = 'family' OR owner_user_id = ? OR assigned_to_user_id = ?)
-    `).all(familyId, userId, userId);
+    const todayEvents = await db
+      .prepare(`
+        SELECT id, title, starts_at, location_name
+        FROM calendar_events
+        WHERE family_id = ? AND starts_at LIKE ?
+          AND (visibility = 'family' OR owner_user_id = ? OR assigned_to_user_id = ?)
+      `)
+      .all(familyId, todayPrefix, userId, userId);
 
-    const pendingTasks = db.prepare(`
-      SELECT id, title, priority, due_date, category
-      FROM tasks
-      WHERE family_id = ? AND status = 'pending'
-      LIMIT 15
-    `).all(familyId);
+    const pendingTasks = await db
+      .prepare(`
+        SELECT id, title, priority, due_date, category
+        FROM tasks
+        WHERE family_id = ? AND status = 'pending'
+        LIMIT 15
+      `)
+      .all(familyId);
 
-    const unpurchasedGroceries = db.prepare(`
-      SELECT id, name, quantity, unit, category
-      FROM grocery_items
-      WHERE family_id = ? AND checked = 0
-      LIMIT 15
-    `).all(familyId);
+    const unpurchasedGroceries = await db
+      .prepare(`
+        SELECT id, name, quantity, unit, category
+        FROM grocery_items
+        WHERE family_id = ? AND checked = 0
+        LIMIT 15
+      `)
+      .all(familyId);
 
-    const carePlans = db.prepare(`
-      SELECT cp.medicine_name, cp.dosage_info, cp.scheduled_times, u.name as subject_name
-      FROM care_plans cp
-      JOIN users u ON u.id = cp.subject_user_id
-      WHERE cp.family_id = ? AND cp.active = 1
-    `).all(familyId);
+    const carePlans = await db
+      .prepare(`
+        SELECT cp.medicine_name, cp.dosage_info, cp.scheduled_times, u.name as subject_name
+        FROM care_plans cp
+        JOIN users u ON u.id = cp.subject_user_id
+        WHERE cp.family_id = ? AND cp.active = 1
+      `)
+      .all(familyId);
 
-    const unpaidBills = db.prepare(`
-      SELECT title, amount, currency, due_date
-      FROM bills
-      WHERE family_id = ? AND status = 'unpaid'
-    `).all(familyId);
+    const unpaidBills = await db
+      .prepare(`
+        SELECT title, amount, currency, due_date
+        FROM bills
+        WHERE family_id = ? AND status = 'unpaid'
+      `)
+      .all(familyId);
 
-    const members = db.prepare(`
-      SELECT u.name, fm.role
-      FROM family_memberships fm
-      JOIN users u ON u.id = fm.user_id
-      WHERE fm.family_id = ? AND fm.status = 'active'
-    `).all(familyId);
+    const members = await db
+      .prepare(`
+        SELECT u.name, fm.role
+        FROM family_memberships fm
+        JOIN users u ON u.id = fm.user_id
+        WHERE fm.family_id = ? AND fm.status = 'active'
+      `)
+      .all(familyId);
 
     const snapshot: HouseholdSnapshot = {
       todayEvents,
@@ -245,36 +254,40 @@ User Query: "${message}"
               try {
                 const actionObj = JSON.parse(actionMatch[1]);
                 if (actionObj.action === "add_grocery" && actionObj.data?.name) {
-                  const list = db.prepare("SELECT id FROM grocery_lists WHERE family_id = ? LIMIT 1").get(familyId) as any;
+                  const list = (await db.prepare("SELECT id FROM grocery_lists WHERE family_id = ? LIMIT 1").get(familyId)) as any;
                   if (list) {
-                    const ins = db.prepare(`
-                      INSERT INTO grocery_items (list_id, family_id, creator_user_id, name, quantity, unit, category, checked)
-                      VALUES (?, ?, ?, ?, ?, ?, ?, 0)
-                    `).run(
-                      list.id,
-                      familyId,
-                      userId,
-                      actionObj.data.name,
-                      parseFloat(actionObj.data.quantity) || 1,
-                      actionObj.data.unit || "pcs",
-                      actionObj.data.category || "Produce"
-                    );
+                    const ins = await db
+                      .prepare(`
+                        INSERT INTO grocery_items (list_id, family_id, creator_user_id, name, quantity, unit, category, checked)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, 0)
+                      `)
+                      .run(
+                        list.id,
+                        familyId,
+                        userId,
+                        actionObj.data.name,
+                        parseFloat(actionObj.data.quantity) || 1,
+                        actionObj.data.unit || "pcs",
+                        actionObj.data.category || "Produce"
+                      );
                     executedAction = { type: "add_grocery", id: ins.lastInsertRowid, name: actionObj.data.name };
-                    logAudit(familyId, userId, "AI_ACTION_GROCERY_ADDED", "grocery_item", Number(ins.lastInsertRowid), actionObj.data);
+                    await logAudit(familyId, userId, "AI_ACTION_GROCERY_ADDED", "grocery_item", Number(ins.lastInsertRowid), actionObj.data);
                   }
                 } else if (actionObj.action === "add_task" && actionObj.data?.title) {
-                  const ins = db.prepare(`
-                    INSERT INTO tasks (family_id, creator_user_id, title, priority, category, status)
-                    VALUES (?, ?, ?, ?, ?, 'pending')
-                  `).run(
-                    familyId,
-                    userId,
-                    actionObj.data.title,
-                    actionObj.data.priority || "medium",
-                    actionObj.data.category || "General"
-                  );
+                  const ins = await db
+                    .prepare(`
+                      INSERT INTO tasks (family_id, creator_user_id, title, priority, category, status)
+                      VALUES (?, ?, ?, ?, ?, 'pending')
+                    `)
+                    .run(
+                      familyId,
+                      userId,
+                      actionObj.data.title,
+                      actionObj.data.priority || "medium",
+                      actionObj.data.category || "General"
+                    );
                   executedAction = { type: "add_task", id: ins.lastInsertRowid, title: actionObj.data.title };
-                  logAudit(familyId, userId, "AI_ACTION_TASK_ADDED", "task", Number(ins.lastInsertRowid), actionObj.data);
+                  await logAudit(familyId, userId, "AI_ACTION_TASK_ADDED", "task", Number(ins.lastInsertRowid), actionObj.data);
                 }
               } catch (parseErr) {
                 console.warn("Failed to parse proposed AI action:", parseErr);
@@ -296,8 +309,7 @@ User Query: "${message}"
       }
     }
 
-    // Fallback to clean Authorized Household Engine (no 401 raw error stack traces!)
-    const fallbackResult = runHouseholdEngineFallback(familyId, userId, req.user!.name, message, snapshot);
+    const fallbackResult = await runHouseholdEngineFallback(familyId, userId, req.user!.name, message, snapshot);
     return res.json({
       reply: fallbackResult.reply,
       action: fallbackResult.action,

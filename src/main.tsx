@@ -18,7 +18,7 @@ import { FamilyView } from "./components/FamilyView";
 import { AiModal } from "./components/AiModal";
 import { AuthScreen } from "./components/AuthScreen";
 import { LiquidSelect } from "./components/LiquidSelect";
-import { CharacterModelId, MODEL_SELECT_OPTIONS } from "./utils/characterModels";
+import { CharacterModelId, MODEL_SELECT_OPTIONS, setStoredMemberModel } from "./utils/characterModels";
 import { Plus, Shield, Clock } from "lucide-react";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./styles.css";
@@ -34,10 +34,27 @@ const App: React.FC = () => {
   const [families, setFamilies] = useState<Family[]>([]);
   const [activeFamily, setActiveFamily] = useState<Family | null>(null);
   const [members, setMembers] = useState<FamilyMember[]>([]);
-  const [currentView, setCurrentView] = useState<ViewMode>("Dashboard");
+  const [currentView, setCurrentView] = useState<ViewMode>(() => {
+    const saved = localStorage.getItem("homesync_current_view") as ViewMode | null;
+    const valid: ViewMode[] = [
+      "Dashboard",
+      "Calendar",
+      "Tasks",
+      "Groceries",
+      "Care",
+      "Map",
+      "Finance",
+      "Inventory",
+      "Documents",
+      "Requests",
+      "Family",
+    ];
+    return saved && valid.includes(saved) ? saved : "Dashboard";
+  });
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [persistentDbReady, setPersistentDbReady] = useState<boolean>(true);
 
   // Modals
   const [showAiModal, setShowAiModal] = useState(false);
@@ -88,18 +105,44 @@ const App: React.FC = () => {
     }
   };
 
+  // Persist view & active household selection across refreshes
+  useEffect(() => {
+    localStorage.setItem("homesync_current_view", currentView);
+  }, [currentView]);
+
+  useEffect(() => {
+    if (activeFamily?.id) {
+      localStorage.setItem("homesync_active_family_id", String(activeFamily.id));
+    }
+  }, [activeFamily?.id]);
+
   // Initial user session verification
   const checkSession = async () => {
     try {
+      api
+        .getAuthConfig()
+        .then((cfg) => {
+          if (typeof cfg.persistentDatabase === "boolean") {
+            setPersistentDbReady(cfg.persistentDatabase);
+          }
+        })
+        .catch(() => {});
+
       const res = await api.getMe();
       setUser(res.user);
-      setFamilies(res.families || []);
-      if (res.families && res.families.length > 0) {
-        setActiveFamily(res.families[0]);
+      const famList = res.families || [];
+      setFamilies(famList);
+      if (famList.length > 0) {
+        const savedId = Number(localStorage.getItem("homesync_active_family_id") || "0");
+        const matched = famList.find((f: Family) => f.id === savedId);
+        setActiveFamily(matched || famList[0]);
+      } else {
+        setActiveFamily(null);
       }
     } catch {
       setUser(null);
       setFamilies([]);
+      setActiveFamily(null);
     } finally {
       setLoading(false);
     }
@@ -168,6 +211,8 @@ const App: React.FC = () => {
     try {
       await api.logout();
     } finally {
+      localStorage.removeItem("homesync_active_family_id");
+      localStorage.removeItem("homesync_current_view");
       setUser(null);
       setFamilies([]);
       setActiveFamily(null);
@@ -187,6 +232,10 @@ const App: React.FC = () => {
         homeAddress: newFamilyAddress.trim() || null,
       });
 
+      if (user?.id) {
+        setStoredMemberModel(res.family.id, user.id, selectedCharacterModel);
+      }
+      localStorage.setItem("homesync_active_family_id", String(res.family.id));
       const updatedFamilies = [...families, res.family];
       setFamilies(updatedFamilies);
       setActiveFamily(res.family);
@@ -381,6 +430,23 @@ const App: React.FC = () => {
         />
 
         <main className="page-container" style={{ minWidth: 0 }}>
+          {!persistentDbReady && (
+            <div
+              style={{
+                marginBottom: 14,
+                padding: "10px 14px",
+                borderRadius: "var(--radius-md)",
+                background: "rgba(245, 158, 11, 0.14)",
+                border: "1px solid rgba(245, 158, 11, 0.38)",
+                color: "var(--text)",
+                fontSize: "0.82rem",
+                lineHeight: 1.45,
+              }}
+            >
+              <strong>Cloud Database Required on Vercel:</strong> Connect <strong>Neon Postgres</strong> in{" "}
+              <em>Vercel → Project → Storage → Create Database</em> so logins, houses, and family data persist across serverless restarts.
+            </div>
+          )}
           <div key={currentView} className="view-transition-wrapper">
             {currentView === "Dashboard" && (
               <DashboardView

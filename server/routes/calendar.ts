@@ -9,7 +9,7 @@ import {
 const router = Router();
 
 // Get calendar events for date range with recurrence expansion
-router.get("/:familyId/events", authenticate, requireFamilyMember, (req: AuthenticatedRequest, res) => {
+router.get("/:familyId/events", authenticate, requireFamilyMember, async (req: AuthenticatedRequest, res) => {
   const familyId = parseInt(req.params.familyId, 10);
   const userId = req.user!.id;
   const { start, end } = req.query;
@@ -35,9 +35,8 @@ router.get("/:familyId/events", authenticate, requireFamilyMember, (req: Authent
 
   query += ` ORDER BY e.starts_at ASC`;
 
-  const rawEvents = db.prepare(query).all(...params) as any[];
+  const rawEvents = (await db.prepare(query).all(...params)) as any[];
 
-  // Expand recurring events within requested window if start & end are specified
   const expandedEvents: any[] = [];
   const rangeStart = start ? new Date(start as string) : new Date(Date.now() - 30 * 86400000);
   const rangeEnd = end ? new Date(end as string) : new Date(Date.now() + 60 * 86400000);
@@ -48,7 +47,6 @@ router.get("/:familyId/events", authenticate, requireFamilyMember, (req: Authent
       continue;
     }
 
-    // Add base event if in range
     const eventStart = new Date(event.starts_at);
     const durationMs = event.ends_at ? new Date(event.ends_at).getTime() - eventStart.getTime() : 3600000;
 
@@ -83,7 +81,7 @@ router.get("/:familyId/events", authenticate, requireFamilyMember, (req: Authent
 });
 
 // Create calendar event
-router.post("/:familyId/events", authenticate, requireFamilyMember, (req: AuthenticatedRequest, res) => {
+router.post("/:familyId/events", authenticate, requireFamilyMember, async (req: AuthenticatedRequest, res) => {
   const familyId = parseInt(req.params.familyId, 10);
   const {
     title,
@@ -101,106 +99,111 @@ router.post("/:familyId/events", authenticate, requireFamilyMember, (req: Authen
     return res.status(400).json({ error: "Title and start time are required." });
   }
 
-  const insert = db.prepare(`
-    INSERT INTO calendar_events (
-      family_id, owner_user_id, title, description, starts_at, ends_at,
-      location_name, priority, recurrence_rule, assigned_to_user_id, visibility
-    )
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `);
-
-  const result = insert.run(
-    familyId,
-    req.user!.id,
-    title.trim(),
-    description || null,
-    startsAt,
-    endsAt || null,
-    locationName || null,
-    priority,
-    recurrenceRule,
-    assignedToUserId || null,
-    visibility
-  );
+  const result = await db
+    .prepare(`
+      INSERT INTO calendar_events (
+        family_id, owner_user_id, title, description, starts_at, ends_at,
+        location_name, priority, recurrence_rule, assigned_to_user_id, visibility
+      )
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `)
+    .run(
+      familyId,
+      req.user!.id,
+      title.trim(),
+      description || null,
+      startsAt,
+      endsAt || null,
+      locationName || null,
+      priority,
+      recurrenceRule,
+      assignedToUserId || null,
+      visibility
+    );
 
   const eventId = Number(result.lastInsertRowid);
-  logAudit(familyId, req.user!.id, "EVENT_CREATED", "calendar_event", eventId, { title });
+  await logAudit(familyId, req.user!.id, "EVENT_CREATED", "calendar_event", eventId, { title });
 
-  const event = db.prepare(`
-    SELECT e.*, u.name as owner_name, a.name as assignee_name
-    FROM calendar_events e
-    JOIN users u ON u.id = e.owner_user_id
-    LEFT JOIN users a ON a.id = e.assigned_to_user_id
-    WHERE e.id = ?
-  `).get(eventId);
+  const event = await db
+    .prepare(`
+      SELECT e.*, u.name as owner_name, a.name as assignee_name
+      FROM calendar_events e
+      JOIN users u ON u.id = e.owner_user_id
+      LEFT JOIN users a ON a.id = e.assigned_to_user_id
+      WHERE e.id = ?
+    `)
+    .get(eventId);
 
   res.status(201).json({ event });
 });
 
 // Update calendar event
-router.patch("/:familyId/events/:eventId", authenticate, requireFamilyMember, (req: AuthenticatedRequest, res) => {
+router.patch("/:familyId/events/:eventId", authenticate, requireFamilyMember, async (req: AuthenticatedRequest, res) => {
   const familyId = parseInt(req.params.familyId, 10);
   const eventId = parseInt(req.params.eventId, 10);
   const { title, description, startsAt, endsAt, locationName, priority, status, recurrenceRule, assignedToUserId, visibility } = req.body;
 
-  const event = db.prepare("SELECT * FROM calendar_events WHERE id = ? AND family_id = ?").get(eventId, familyId) as any;
+  const event = (await db.prepare("SELECT * FROM calendar_events WHERE id = ? AND family_id = ?").get(eventId, familyId)) as any;
   if (!event) {
     return res.status(404).json({ error: "Event not found." });
   }
 
-  // Check update permissions (owner or admin)
   const isAdmin = ["admin_primary", "admin", "parent"].includes(req.familyMembership!.role);
   if (event.owner_user_id !== req.user!.id && !isAdmin) {
     return res.status(403).json({ error: "Only the event creator or family admin can update this event." });
   }
 
-  db.prepare(`
-    UPDATE calendar_events
-    SET title = COALESCE(?, title),
-        description = COALESCE(?, description),
-        starts_at = COALESCE(?, starts_at),
-        ends_at = COALESCE(?, ends_at),
-        location_name = COALESCE(?, location_name),
-        priority = COALESCE(?, priority),
-        status = COALESCE(?, status),
-        recurrence_rule = COALESCE(?, recurrence_rule),
-        assigned_to_user_id = COALESCE(?, assigned_to_user_id),
-        visibility = COALESCE(?, visibility),
-        updated_at = CURRENT_TIMESTAMP
-    WHERE id = ?
-  `).run(
-    title !== undefined ? title.trim() : null,
-    description !== undefined ? description : null,
-    startsAt !== undefined ? startsAt : null,
-    endsAt !== undefined ? endsAt : null,
-    locationName !== undefined ? locationName : null,
-    priority !== undefined ? priority : null,
-    status !== undefined ? status : null,
-    recurrenceRule !== undefined ? recurrenceRule : null,
-    assignedToUserId !== undefined ? assignedToUserId : null,
-    visibility !== undefined ? visibility : null,
-    eventId
-  );
+  await db
+    .prepare(`
+      UPDATE calendar_events
+      SET title = COALESCE(?, title),
+          description = COALESCE(?, description),
+          starts_at = COALESCE(?, starts_at),
+          ends_at = COALESCE(?, ends_at),
+          location_name = COALESCE(?, location_name),
+          priority = COALESCE(?, priority),
+          status = COALESCE(?, status),
+          recurrence_rule = COALESCE(?, recurrence_rule),
+          assigned_to_user_id = COALESCE(?, assigned_to_user_id),
+          visibility = COALESCE(?, visibility),
+          updated_at = CURRENT_TIMESTAMP
+      WHERE id = ?
+    `)
+    .run(
+      title !== undefined ? title.trim() : null,
+      description !== undefined ? description : null,
+      startsAt !== undefined ? startsAt : null,
+      endsAt !== undefined ? endsAt : null,
+      locationName !== undefined ? locationName : null,
+      priority !== undefined ? priority : null,
+      status !== undefined ? status : null,
+      recurrenceRule !== undefined ? recurrenceRule : null,
+      assignedToUserId !== undefined ? assignedToUserId : null,
+      visibility !== undefined ? visibility : null,
+      eventId
+    );
 
-  logAudit(familyId, req.user!.id, "EVENT_UPDATED", "calendar_event", eventId, req.body);
+  await logAudit(familyId, req.user!.id, "EVENT_UPDATED", "calendar_event", eventId, req.body);
 
-  const updated = db.prepare(`
-    SELECT e.*, u.name as owner_name, a.name as assignee_name
-    FROM calendar_events e
-    JOIN users u ON u.id = e.owner_user_id
-    LEFT JOIN users a ON a.id = e.assigned_to_user_id
-    WHERE e.id = ?
-  `).get(eventId);
+  const updated = await db
+    .prepare(`
+      SELECT e.*, u.name as owner_name, a.name as assignee_name
+      FROM calendar_events e
+      JOIN users u ON u.id = e.owner_user_id
+      LEFT JOIN users a ON a.id = e.assigned_to_user_id
+      WHERE e.id = ?
+    `)
+    .get(eventId);
 
   res.json({ event: updated });
 });
 
 // Delete calendar event
-router.delete("/:familyId/events/:eventId", authenticate, requireFamilyMember, (req: AuthenticatedRequest, res) => {
+router.delete("/:familyId/events/:eventId", authenticate, requireFamilyMember, async (req: AuthenticatedRequest, res) => {
   const familyId = parseInt(req.params.familyId, 10);
   const eventId = parseInt(req.params.eventId, 10);
 
-  const event = db.prepare("SELECT * FROM calendar_events WHERE id = ? AND family_id = ?").get(eventId, familyId) as any;
+  const event = (await db.prepare("SELECT * FROM calendar_events WHERE id = ? AND family_id = ?").get(eventId, familyId)) as any;
   if (!event) {
     return res.status(404).json({ error: "Event not found." });
   }
@@ -210,8 +213,8 @@ router.delete("/:familyId/events/:eventId", authenticate, requireFamilyMember, (
     return res.status(403).json({ error: "Unauthorized to delete this event." });
   }
 
-  db.prepare("DELETE FROM calendar_events WHERE id = ?").run(eventId);
-  logAudit(familyId, req.user!.id, "EVENT_DELETED", "calendar_event", eventId, { title: event.title });
+  await db.prepare("DELETE FROM calendar_events WHERE id = ?").run(eventId);
+  await logAudit(familyId, req.user!.id, "EVENT_DELETED", "calendar_event", eventId, { title: event.title });
 
   res.json({ message: "Event deleted successfully." });
 });

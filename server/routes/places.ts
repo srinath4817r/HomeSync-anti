@@ -200,10 +200,13 @@ router.get("/:familyId/search", authenticate, requireFamilyMember, async (req: A
     .digest("hex");
 
   // Check cache (never serve empty cached arrays)
-  const cached = db.prepare(`
-    SELECT response_json FROM places_cache
-    WHERE query_hash = ? AND datetime(expires_at) > datetime('now')
-  `).get(queryHash) as any;
+  const nowIso = new Date().toISOString();
+  const cached = (await db
+    .prepare(`
+      SELECT response_json FROM places_cache
+      WHERE query_hash = ? AND expires_at > ?
+    `)
+    .get(queryHash, nowIso)) as any;
 
   if (cached) {
     try {
@@ -258,11 +261,13 @@ router.get("/:familyId/search", authenticate, requireFamilyMember, async (req: A
 
             if (mapplsPlaces.length > 0) {
               const expiresAt = new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString();
-              db.prepare(`
-                INSERT INTO places_cache (query_hash, latitude, longitude, radius_meters, category, response_json, expires_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
-                ON CONFLICT(query_hash) DO UPDATE SET response_json = excluded.response_json, expires_at = excluded.expires_at
-              `).run(queryHash, lat, lon, rad, cat, JSON.stringify(mapplsPlaces), expiresAt);
+              await db
+                .prepare(`
+                  INSERT INTO places_cache (query_hash, latitude, longitude, radius_meters, category, response_json, expires_at)
+                  VALUES (?, ?, ?, ?, ?, ?, ?)
+                  ON CONFLICT(query_hash) DO UPDATE SET response_json = excluded.response_json, expires_at = excluded.expires_at
+                `)
+                .run(queryHash, lat, lon, rad, cat, JSON.stringify(mapplsPlaces), expiresAt);
               return res.json({ places: mapplsPlaces, source: "mappls" });
             }
           }
@@ -355,13 +360,15 @@ router.get("/:familyId/search", authenticate, requireFamilyMember, async (req: A
 
     if (places.length > 0) {
       const expiresAt = new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString();
-      db.prepare(`
-        INSERT INTO places_cache (query_hash, latitude, longitude, radius_meters, category, response_json, expires_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
-        ON CONFLICT(query_hash) DO UPDATE SET
-          response_json = excluded.response_json,
-          expires_at = excluded.expires_at
-      `).run(queryHash, lat, lon, rad, cat, JSON.stringify(places), expiresAt);
+      await db
+        .prepare(`
+          INSERT INTO places_cache (query_hash, latitude, longitude, radius_meters, category, response_json, expires_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?)
+          ON CONFLICT(query_hash) DO UPDATE SET
+            response_json = excluded.response_json,
+            expires_at = excluded.expires_at
+        `)
+        .run(queryHash, lat, lon, rad, cat, JSON.stringify(places), expiresAt);
     }
 
     res.json({ places, source: "live" });
@@ -375,15 +382,15 @@ router.get("/:familyId/search", authenticate, requireFamilyMember, async (req: A
 });
 
 // Saved Household Locations
-router.get("/:familyId/saved", authenticate, requireFamilyMember, (req: AuthenticatedRequest, res) => {
+router.get("/:familyId/saved", authenticate, requireFamilyMember, async (req: AuthenticatedRequest, res) => {
   const familyId = parseInt(req.params.familyId, 10);
-  const locations = db.prepare(`
-    SELECT * FROM saved_locations WHERE family_id = ? ORDER BY created_at ASC
-  `).all(familyId);
+  const locations = await db
+    .prepare(`SELECT * FROM saved_locations WHERE family_id = ? ORDER BY created_at ASC`)
+    .all(familyId);
   res.json({ locations });
 });
 
-router.post("/:familyId/saved", authenticate, requireFamilyMember, (req: AuthenticatedRequest, res) => {
+router.post("/:familyId/saved", authenticate, requireFamilyMember, async (req: AuthenticatedRequest, res) => {
   const familyId = parseInt(req.params.familyId, 10);
   const { name, category = "General", address, latitude, longitude, notes } = req.body;
 
@@ -391,33 +398,33 @@ router.post("/:familyId/saved", authenticate, requireFamilyMember, (req: Authent
     return res.status(400).json({ error: "Name, latitude, and longitude are required." });
   }
 
-  const insert = db.prepare(`
-    INSERT INTO saved_locations (family_id, owner_user_id, name, category, address, latitude, longitude, notes)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-  `);
+  const result = await db
+    .prepare(`
+      INSERT INTO saved_locations (family_id, owner_user_id, name, category, address, latitude, longitude, notes)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    `)
+    .run(
+      familyId,
+      req.user!.id,
+      name.trim(),
+      category,
+      address || null,
+      parseFloat(latitude),
+      parseFloat(longitude),
+      notes || null
+    );
 
-  const result = insert.run(
-    familyId,
-    req.user!.id,
-    name.trim(),
-    category,
-    address || null,
-    parseFloat(latitude),
-    parseFloat(longitude),
-    notes || null
-  );
-
-  const loc = db.prepare("SELECT * FROM saved_locations WHERE id = ?").get(result.lastInsertRowid);
-  logAudit(familyId, req.user!.id, "SAVED_LOCATION_ADDED", "saved_locations", Number(result.lastInsertRowid), { name });
+  const loc = await db.prepare("SELECT * FROM saved_locations WHERE id = ?").get(result.lastInsertRowid);
+  await logAudit(familyId, req.user!.id, "SAVED_LOCATION_ADDED", "saved_locations", Number(result.lastInsertRowid), { name });
 
   res.status(201).json({ location: loc });
 });
 
-router.delete("/:familyId/saved/:id", authenticate, requireFamilyMember, (req: AuthenticatedRequest, res) => {
+router.delete("/:familyId/saved/:id", authenticate, requireFamilyMember, async (req: AuthenticatedRequest, res) => {
   const familyId = parseInt(req.params.familyId, 10);
   const id = parseInt(req.params.id, 10);
 
-  db.prepare("DELETE FROM saved_locations WHERE id = ? AND family_id = ?").run(id, familyId);
+  await db.prepare("DELETE FROM saved_locations WHERE id = ? AND family_id = ?").run(id, familyId);
   res.json({ message: "Saved location removed." });
 });
 
