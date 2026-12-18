@@ -1,4 +1,18 @@
-# HomeSync-anti 🏠✨
+# 🏠 HomeSync — 3D Household Management & Family Coordination Platform
+
+[![Live Preview](https://img.shields.io/badge/Live%20Preview-homesyncc.vercel.app-4F46E5?style=for-the-badge&logo=vercel&logoColor=white)](https://homesyncc.vercel.app/)
+![React](https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=black)
+![TypeScript](https://img.shields.io/badge/TypeScript-Full_Stack-3178C6?style=flat-square&logo=typescript&logoColor=white)
+![Three.js](https://img.shields.io/badge/Three.js-3D_Stage-000000?style=flat-square&logo=threedotjs&logoColor=white)
+![Express](https://img.shields.io/badge/Express-5-000000?style=flat-square&logo=express&logoColor=white)
+
+> **Live Demo:** [https://homesyncc.vercel.app/](https://homesyncc.vercel.app/)
+
+## 📸 Preview
+
+| 3D Living Home Stage & Coordination UI | Verified Google OAuth 2.0 Portal |
+| :---: | :---: |
+| ![HomeSync 3D Showcase](docs/homesync-cover.png) | ![HomeSync Live Auth Portal](docs/homesync-live-auth.png) |
 
 > **Next-Generation Household Coordination & Family Intelligence Platform**
 
@@ -36,78 +50,3 @@ HomeSync is an all-in-one real-time household operations operating system engine
 ### 📍 Consent-Based Family Radar & Nearby Services
 - **Privacy-First Location Radar**: Opt-in location sharing with configurable precision levels.
 - **Interactive OpenStreetMap**: Live maps with real-time POI search for emergency rooms, 24/7 pharmacies, and supermarkets.
-- **Safe Zones & Check-Ins**: Quick status pings for peace of mind.
-
-### 💳 Finance, Bills & Document Vault
-- **Shared Bills Tracker**: Due-date alerts, split calculations, and payment status tracking.
-- **Household Document Storage**: Secure storage for leases, insurance policies, warranties, and emergency contacts.
-- **Home Inventory**: Keep track of household appliances, serial numbers, and maintenance schedules.
-
----
-
-## 🛠️ Technology Stack
-
-| Layer | Technologies |
-|---|---|
-| **Frontend** | React 19, TypeScript, Vite, Three.js, Lucide Icons, Leaflet |
-| **Backend** | Express 4, TypeScript, `better-sqlite3` (WAL mode enabled) |
-| **Authentication** | Google OAuth 2.0 / OpenID Connect & Secure Dev SSO |
-| **Security** | HTTP-Only Cookies, Cryptographic Session Signatures, Strict RBAC |
-| **Styling** | Modern CSS Design System with Light/Dark Themes & Fluid Animations |
-
----
-
-## 🔐 Privacy & Security Best Practices
-
-- **Zero Secret Commits**: Sensitive secrets, local databases, and private credentials are excluded via `.gitignore`.
-- **Environment Isolation**: All configuration options are strictly read from `.env` with a sanitized template provided in `.env.example`.
-- **Role-Based Access Control (RBAC)**: Fine-grained permissions for Admin, Parent, Spouse, Child, Senior, Caregiver, and Member roles.
-
----
-
-## 🚀 Getting Started
-
-### 1. Prerequisites
-- **Node.js** v18+ (Node 20+ recommended)
-- **npm** or **pnpm**
-
-### 2. Installation
-Clone the repository and install dependencies:
-```bash
-git clone https://github.com/srinath4817r/HomeSync-anti.git
-cd HomeSync-anti
-npm install
-```
-
-### 3. Environment Configuration
-Copy the sample environment file:
-```bash
-cp .env.example .env
-```
-Open `.env` in your editor and configure your environment variables (e.g. Google OAuth Client ID/Secret, Session secrets, Port).
-
-### 4. Running the Development Server
-Run the frontend and backend concurrently:
-```bash
-npm run dev
-```
-- Client runs at: `http://localhost:5173`
-- Backend API runs at: `http://localhost:3001`
-
-### 5. Running Tests
-Execute the comprehensive test suite:
-```bash
-npm test
-```
-
-### 6. Production Build
-Compile client and bundle server:
-```bash
-npm run build
-npm start
-```
-
----
-
-## 📄 License
-This project is licensed under the MIT License - see the LICENSE file for details.
